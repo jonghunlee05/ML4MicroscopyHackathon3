@@ -129,9 +129,6 @@ def check_correlations_3d(
     *higher_mag_volumes_and_transforms: tuple[NDArray, AffineMatrix3D],
 ) -> tuple[float, float]:
 
-    # Need to separate the aligning to happen first to not be prescriptive about how much of the volume they're using for alignment (and are they doing all at once or one at a time, using prior knowledge at all, etc).
-    # So this function needs to have the coordinates passed in and just be a judgement function I guess?
-
     frame_count = 10
 
     ss_score = 0.0
@@ -180,9 +177,6 @@ def check_correlations_2d(
     lower_mag_frame: NDArray,
     *higher_mag_volumes_and_transforms: tuple[NDArray, AffineMatrix3D],
 ) -> tuple[float, float]:
-
-    # Need to separate the aligning to happen first to not be prescriptive about how much of the volume they're using for alignment (and are they doing all at once or one at a time, using prior knowledge at all, etc).
-    # So this function needs to have the coordinates passed in and just be a judgement function I guess?
 
     frame_count = 10
 
