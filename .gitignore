@@ -221,3 +221,10 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# local data
+/data/
+# large or local-only outputs
+*.mrc
+*.log
+/results/**/aligned/

@@ -1,0 +1,117 @@
+"""Joint fit: re-align every high-mag tomogram with rotation and scale shared across the set.
+
+All high-mag tomograms were taken with the same microscope settings, so their rotation and
+scale relative to the lower-mag tomogram should be (nearly) the same. This script
+1. estimates those shared parameters from the confident free fits (run_alignment.py),
+   leaving each tomogram out of its own estimate (leave-one-out, so no self-confirmation);
+2. re-aligns each tomogram with rotation/scale held near the shared values, which turns
+   the problem into a position search over several candidate positions;
+3. reports reliability per tomogram: final NCC, margin over the runner-up position,
+   restart stability, and the distance between the free and the joint solution.
+
+Example:
+    python scripts/run_joint_fit.py --low medium.mrc --high "high/*.mrc" \
+        --free-results results/free/results.json --out results/joint
+"""
+
+from __future__ import annotations
+
+import argparse
+import glob
+import json
+import time
+from pathlib import Path
+
+import numpy as np
+
+from hackathon_alignment.align import (
+    align_volumes_constrained,
+    corner_distance,
+    shared_parameters,
+    voxel_size_zyx,
+)
+from hackathon_alignment.compare import check_correlations_3d
+from hackathon_alignment.report import plot_alignment
+from hackathon_alignment.utils import get_mrc_stack
+
+# Reliability rule (thresholds stated up front, applied identically to every tomogram)
+MIN_NCC = 0.2  # final 3D NCC on the bandpassed low-mag grid
+MIN_MARGIN = 0.03  # NCC gap to the runner-up candidate position
+MAX_STABILITY_VOX = 1.0  # median restart disagreement, low-mag voxels
+
+
+def label(d: dict) -> str:
+    ok = [d["ncc"] >= MIN_NCC, d["candidate_margin"] >= MIN_MARGIN,
+          d["stability_median_vox"] <= MAX_STABILITY_VOX]
+    return "reliable" if all(ok) else ("uncertain" if sum(ok) >= 2 else "unreliable")
+
+
+def main() -> None:
+    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    p.add_argument("--low", required=True)
+    p.add_argument("--high", required=True, nargs="+")
+    p.add_argument("--free-results", required=True, help="results.json from run_alignment.py")
+    p.add_argument("--out", required=True)
+    p.add_argument("--restarts", type=int, default=4)
+    p.add_argument("--candidates", type=int, default=6)
+    p.add_argument("--no-plots", action="store_true")
+    args = p.parse_args()
+
+    free = json.loads(Path(args.free_results).read_text())
+    highs = sorted({f for pat in args.high for f in (glob.glob(pat, recursive=True) or [pat])})
+    out = Path(args.out)
+    out.mkdir(parents=True, exist_ok=True)
+
+    shared_all = shared_parameters(free)
+    print("shared parameters (all confident fits):",
+          {k: (round(v, 4) if isinstance(v, float) else v) for k, v in shared_all.items()})
+    (out / "shared_parameters.json").write_text(json.dumps(shared_all, indent=2))
+
+    low = np.asarray(get_mrc_stack(args.low), np.float32)
+    v_low = voxel_size_zyx(args.low)
+    nm = float(v_low[0]) / 10
+    print(f"low: {args.low}  shape {low.shape}  voxel {v_low} A  |  {len(highs)} high-mag volumes")
+
+    results, rows = {}, []
+    for hp in highs:
+        t0 = time.time()
+        name = Path(hp).stem
+        print(f"\n=== {name}")
+        prior = shared_parameters(free, exclude=name)  # leave-one-out
+        high = np.asarray(get_mrc_stack(hp), np.float32)
+        res = align_volumes_constrained(low, high, voxel_size_zyx(hp) / v_low, prior,
+                                        n_candidates=args.candidates, n_restarts=args.restarts,
+                                        low_voxel_size_nm=nm)
+        d = res.to_dict()
+        d["candidate_margin"] = d["extra"]["candidate_margin"]
+        d["high_path"], d["low_path"], d["seconds"] = hp, args.low, round(time.time() - t0, 1)
+        if name in free:
+            Mf = np.asarray(free[name]["matrix"])
+            d["free_vs_joint_nm"] = corner_distance(Mf, res.matrix, high.shape) * nm
+            d["free_was_confident"] = name in shared_all["used"]
+        ss, diff = check_correlations_3d(low.copy(), (high.copy(), res.matrix))
+        d["organiser_ssim"], d["organiser_diff"] = float(ss), float(diff)
+        d["reliability"] = label(d)
+        print(f"  organiser SSIM {ss:.4f} | free vs joint {d.get('free_vs_joint_nm', np.nan):.1f} nm "
+              f"| {d['reliability']}")
+        if not args.no_plots:
+            plot_alignment(low, high, res.matrix, out / f"{name}.png",
+                           title=f"{name}  joint fit  NCC {res.ncc:.3f}  margin "
+                                 f"{d['candidate_margin']:.3f}  [{d['reliability']}]")
+        results[name] = d
+        rows.append({"name": name} | {k: d.get(k) for k in (
+            "reliability", "ncc", "candidate_margin", "stability_median_nm", "converged_fraction",
+            "organiser_ssim", "free_vs_joint_nm", "free_was_confident", "in_plane_angle_deg",
+            "tilt_y_deg", "tilt_x_deg", "relative_scale", "seconds")})
+        (out / "results.json").write_text(json.dumps(results, indent=2))
+
+    import pandas as pd
+
+    df = pd.DataFrame(rows).set_index("name")
+    df.to_csv(out / "summary.csv")
+    print("\n", df.round(3).to_string())
+    print("\n", df["reliability"].value_counts().to_string())
+
+
+if __name__ == "__main__":
+    main()
