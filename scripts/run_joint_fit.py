@@ -17,6 +17,7 @@ Example:
 from __future__ import annotations
 
 import argparse
+import re
 import glob
 import json
 import time
@@ -40,6 +41,16 @@ MIN_MARGIN = 0.03  # NCC gap to the runner-up candidate position
 MAX_STABILITY_VOX = 1.0  # median restart disagreement, low-mag voxels
 
 
+def same_tomogram(name: str, results: dict) -> str | None:
+    """Key in `results` for the same tilt series as `name` (e.g. ts_007), whatever the
+    reconstruction (raw / deconv / IsoNet file names differ)."""
+    if name in results:
+        return name
+    m = re.search(r"ts_\d+", name)
+    hits = [k for k in results if m and re.search(rf"{m.group(0)}(?!\d)", k)]
+    return hits[0] if len(hits) == 1 else None
+
+
 def label(d: dict) -> str:
     ok = [d["ncc"] >= MIN_NCC, d["candidate_margin"] >= MIN_MARGIN,
           d["stability_median_vox"] <= MAX_STABILITY_VOX]
@@ -55,9 +66,11 @@ def main() -> None:
     p.add_argument("--restarts", type=int, default=4)
     p.add_argument("--candidates", type=int, default=6)
     p.add_argument("--no-plots", action="store_true")
+    p.add_argument("--reference", help="results.json of another run (e.g. the IsoNet joint fit) to compare positions with")
     args = p.parse_args()
 
     free = json.loads(Path(args.free_results).read_text())
+    reference = json.loads(Path(args.reference).read_text()) if args.reference else {}
     highs = sorted({f for pat in args.high for f in (glob.glob(pat, recursive=True) or [pat])})
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
@@ -77,7 +90,7 @@ def main() -> None:
         t0 = time.time()
         name = Path(hp).stem
         print(f"\n=== {name}")
-        prior = shared_parameters(free, exclude=name)  # leave-one-out
+        prior = shared_parameters(free, exclude=same_tomogram(name, free))  # leave-one-out
         high = np.asarray(get_mrc_stack(hp), np.float32)
         res = align_volumes_constrained(low, high, voxel_size_zyx(hp) / v_low, prior,
                                         n_candidates=args.candidates, n_restarts=args.restarts,
@@ -85,10 +98,15 @@ def main() -> None:
         d = res.to_dict()
         d["candidate_margin"] = d["extra"]["candidate_margin"]
         d["high_path"], d["low_path"], d["seconds"] = hp, args.low, round(time.time() - t0, 1)
-        if name in free:
-            Mf = np.asarray(free[name]["matrix"])
+        fk = same_tomogram(name, free)
+        if fk:
+            Mf = np.asarray(free[fk]["matrix"])
             d["free_vs_joint_nm"] = corner_distance(Mf, res.matrix, high.shape) * nm
-            d["free_was_confident"] = name in shared_all["used"]
+            d["free_was_confident"] = fk in shared_all["used"]
+        rk = same_tomogram(name, reference)
+        if rk:
+            d["vs_reference_nm"] = corner_distance(np.asarray(reference[rk]["matrix"]), res.matrix, high.shape) * nm
+            d["reference_reliability"] = reference[rk].get("reliability")
         ss, diff = check_correlations_3d(low.copy(), (high.copy(), res.matrix))
         d["organiser_ssim"], d["organiser_diff"] = float(ss), float(diff)
         d["reliability"] = label(d)
@@ -101,7 +119,8 @@ def main() -> None:
         results[name] = d
         rows.append({"name": name} | {k: d.get(k) for k in (
             "reliability", "ncc", "candidate_margin", "stability_median_nm", "converged_fraction",
-            "organiser_ssim", "free_vs_joint_nm", "free_was_confident", "in_plane_angle_deg",
+            "organiser_ssim", "free_vs_joint_nm", "free_was_confident", "vs_reference_nm",
+            "reference_reliability", "in_plane_angle_deg",
             "tilt_y_deg", "tilt_x_deg", "relative_scale", "seconds")})
         (out / "results.json").write_text(json.dumps(results, indent=2))
 
