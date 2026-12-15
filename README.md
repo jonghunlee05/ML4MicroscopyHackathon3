@@ -14,7 +14,7 @@ If you are familiar with uv, a uv.lock file is also provided and can be used to 
    conda create -p ./.venv python=3.14
 
    # Create using venv:
-   python venv .venv
+   python -m venv .venv
    ```
 2. Install package:
    ```
