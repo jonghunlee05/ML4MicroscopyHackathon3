@@ -227,4 +227,3 @@ __marimo__/
 # large or local-only outputs
 *.mrc
 *.log
-/results/**/aligned/
