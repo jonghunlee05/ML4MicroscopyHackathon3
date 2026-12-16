@@ -72,11 +72,14 @@ def main() -> None:
     p.add_argument("--evidence", choices=["intensity", "fused"], default="intensity",
                    help="choose the position by 3D NCC of candidates (intensity) or by fused 2D evidence")
     p.add_argument("--slab", type=int, nargs=2, default=None, help="low-mag z range for the 2D evidence")
+    p.add_argument("--occupied-from", help="results.json whose reliable/uncertain tomograms mark occupied areas "
+                   "(fused evidence only; each tomogram ignores its own entry)")
     p.add_argument("--reference", help="results.json of another run (e.g. the IsoNet joint fit) to compare positions with")
     args = p.parse_args()
 
     free = json.loads(Path(args.free_results).read_text())
     reference = json.loads(Path(args.reference).read_text()) if args.reference else {}
+    occupied_src = json.loads(Path(args.occupied_from).read_text()) if args.occupied_from else {}
     highs = sorted({f for pat in args.high for f in (glob.glob(pat, recursive=True) or [pat])})
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
@@ -98,10 +101,13 @@ def main() -> None:
         print(f"\n=== {name}")
         prior = shared_parameters(free, exclude=same_tomogram(name, free))  # leave-one-out
         high = np.asarray(get_mrc_stack(hp), np.float32)
+        own = same_tomogram(name, occupied_src)
+        occupied = [(np.asarray(r["matrix"]) @ np.r_[(np.asarray(high.shape) - 1) / 2, 1])[1:3]
+                    for k, r in occupied_src.items() if k != own and r.get("reliability") in ("reliable", "uncertain")]
         res = align_volumes_constrained(low, high, voxel_size_zyx(hp) / v_low, prior,
                                         n_candidates=args.candidates, n_restarts=args.restarts,
                                         low_voxel_size_nm=nm, evidence=args.evidence,
-                                        slab=tuple(args.slab) if args.slab else None)
+                                        slab=tuple(args.slab) if args.slab else None, occupied_yx=occupied)
         d = res.to_dict()
         d["candidate_margin"] = d["extra"]["candidate_margin"]
         d["high_path"], d["low_path"], d["seconds"] = hp, args.low, round(time.time() - t0, 1)

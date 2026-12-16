@@ -477,6 +477,8 @@ def align_volumes_constrained(
     evidence: str = "intensity",
     slab: tuple[int, int] | None = None,
     polish_shift: float = 3.0,
+    occupied_yx: Sequence[Sequence[float]] = (),
+    max_overlap: float = 0.25,
 ) -> AlignmentResult:
     """Register `high` into `low` with rotation and scale held near shared values.
 
@@ -491,6 +493,11 @@ def align_volumes_constrained(
     only polishes it (in-plane shift limited to +-polish_shift voxels; depth, angles, scale
     free within bounds). ``candidate_margin`` is then the z-score gap between the best and
     the runner-up position (``extra["margin_units"] == "z"``).
+
+    occupied_yx (fused only): centres (low-mag y, x) of tomograms already placed with
+    confidence. Positions whose footprint would overlap one of them by more than
+    `max_overlap` (fraction of the area) are excluded: an area is not imaged twice at high
+    magnification, because the first exposure damages it.
     """
     log = print if verbose else (lambda *a, **k: None)
     scale = np.broadcast_to(np.asarray(scale_zyx, float), (3,)).copy()
@@ -517,6 +524,12 @@ def align_volumes_constrained(
         fmap = fuse([ci["best_map"], cm["best_map"]])
         r = ci["radius"]
         z = np.where(np.isfinite(fmap), fmap, -np.inf)
+        if len(occupied_yx):
+            side = float(t2d.shape[1])  # footprint side, low-mag px
+            cy, cx = np.indices(z.shape)[0] + r, np.indices(z.shape)[1] + r
+            for oy, ox in occupied_yx:
+                ov = np.clip(1 - np.abs(cy - oy) / side, 0, 1) * np.clip(1 - np.abs(cx - ox) / side, 0, 1)
+                z[ov > max_overlap] = -np.inf
         ev = []
         for _ in range(max(2, n_candidates)):
             iy, ix = np.unravel_index(int(np.argmax(z)), z.shape)

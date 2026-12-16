@@ -123,3 +123,18 @@ def test_exported_volumes_line_up(tmp_path):
     P = np.asarray(physical_transform(M, [11.0] * 3, [40.0] * 3)["angstrom_zyx"])
     p_high = np.array([10.0, 20.0, 30.0])  # voxel
     assert np.allclose(P[:3, :3] @ (p_high * 11) + P[:3, 3], (M[:3, :3] @ p_high + M[:3, 3]) * 40)
+
+
+def test_occupied_area_excludes_position():
+    """With the true position marked occupied, the fused search must place it elsewhere."""
+    from hackathon_alignment.align import align_volumes_constrained
+
+    low, high, M_true = make_synthetic_pair(seed=5, scale=0.275 * 1.03, angle_deg=1.0, tilt_deg=(0.5, -0.5),
+                                            center_low=(22.0, 95.0, 60.0))
+    prior = {"angle": 1.0, "tilt_y": 0.0, "tilt_x": 0.0, "rel_scale": 1.03}
+    free = align_volumes_constrained(low, high, 0.275, prior, n_restarts=0, verbose=False, evidence="fused")
+    assert corner_distance(free.matrix, M_true, high.shape) < 1.0
+    true_yx = (M_true @ np.r_[(np.asarray(high.shape) - 1) / 2, 1])[1:3]
+    blocked = align_volumes_constrained(low, high, 0.275, prior, n_restarts=0, verbose=False, evidence="fused",
+                                        occupied_yx=[true_yx])
+    assert corner_distance(blocked.matrix, M_true, high.shape) > 5.0
