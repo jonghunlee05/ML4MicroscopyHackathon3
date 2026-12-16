@@ -342,7 +342,6 @@ body.push(new Paragraph({ spacing: { before: 0, after: 0, line: 20 }, children: 
 const doc = new Document({
   title: "Multiscale Registration of Electron Tomograms: technical write-up",
   creator: "ML4Microscopy Hackathon 3, challenge 1.6",
-  features: { updateFields: true },
   styles: {
     default: { document: { run: { font: FONT, size: 22 } } },
     paragraphStyles: [
