@@ -56,7 +56,17 @@ def main() -> None:
     p.add_argument("--h2m", required=True, help="results.json of the high -> medium joint fit")
     p.add_argument("--margin", type=int, default=24, help="low-mag voxels of context around the medium footprint")
     p.add_argument("--out", required=True)
+    p.add_argument("--preview-only", action="store_true", help="re-render mosaic_preview.png from an existing <out>")
     args = p.parse_args()
+    if args.preview_only:
+        from hackathon_alignment.utils import get_mrc_stack as g
+
+        out = Path(args.out)
+        meta = json.loads((out / "transforms_low_frame.json").read_text())
+        preview(np.asarray(g(out / "low_crop.mrc"), np.float32), np.asarray(g(out / "mosaic_crop.mrc"), np.float32),
+                np.asarray(g(out / "mosaic_labels.mrc")), meta, np.asarray(meta["crop_start_low_zyx"]),
+                out / "mosaic_preview.png")
+        return
 
     out = Path(args.out)
     (out / "high_in_low_frame").mkdir(parents=True, exist_ok=True)
@@ -135,12 +145,23 @@ def preview(low, mosaic, labels, meta, start, path) -> None:
     import matplotlib.pyplot as plt
     from scipy.ndimage import gaussian_filter
 
+    from scipy.ndimage import map_coordinates
+
     med = next(t for t in meta["tomograms"].values() if t["kind"] == "medium")
-    z0 = med["footprint_start_low_zyx"][0] - start[0]
-    zs = slice(max(z0, 0), z0 + 14)  # the medium specimen slab (medium z 0-50 = ~14 low voxels)
+    # the medium tomogram is tilted in the low frame, so sample along its specimen plane
+    # (medium z = 20, the middle of its specimen layer) rather than a flat low-mag slab
+    Mc = np.asarray(med["voxel_zyx_to_low_crop"])
+    gy, gx = np.meshgrid(np.linspace(0, 1121, 12), np.linspace(0, 1121, 12), indexing="ij")
+    pts = np.c_[np.full(gy.size, 20.0), gy.ravel(), gx.ravel(), np.ones(gy.size)] @ Mc.T
+    coef, *_ = np.linalg.lstsq(np.c_[pts[:, 1], pts[:, 2], np.ones(len(pts))], pts[:, 0], rcond=None)
+    yy, xx = np.indices(low.shape[1:], dtype=float)
+    zplane = coef[0] * yy + coef[1] * xx + coef[2]
+
+    def plane_mean(vol):
+        return np.mean([map_coordinates(vol, [zplane + dz, yy, xx], order=1, mode="nearest") for dz in range(-5, 6)], 0)
 
     def show(ax, vol, title):
-        img = vol[zs].mean(0)
+        img = plane_mean(vol)
         img = img - gaussian_filter(img, 30)
         lo, hi = np.percentile(img, [1, 99])
         ax.imshow(img, cmap="gray", vmin=lo, vmax=hi)
@@ -151,12 +172,11 @@ def preview(low, mosaic, labels, meta, start, path) -> None:
     show(axs[0], low, "Low mag alone (140 Å voxels, crop)")
     show(axs[1], mosaic, "Medium mag pasted in, then high mag on top")
     show(axs[2], mosaic, "Footprints: medium (blue), high (green / amber)")
-    lab = labels[zs].max(0)
-    axs[2].contour(lab >= 1, levels=[0.5], colors="#257DE0", linewidths=1.4)
-    for t in meta["tomograms"].values():
-        if t["kind"] == "high" and t["in_mosaic"]:
-            col = "#0AAC23" if t["reliability"] == "reliable" else "#FBB315"
-            axs[2].contour(lab == t["label"], levels=[0.5], colors=col, linewidths=1.0)
+    for t in meta["tomograms"].values():  # every footprint, projected through the whole depth
+        if t["kind"] == "medium" or t["in_mosaic"]:
+            lab = (labels == t["label"]).any(0) if t["kind"] == "high" else (labels > 0).any(0)
+            col = "#257DE0" if t["kind"] == "medium" else ("#0AAC23" if t["reliability"] == "reliable" else "#FBB315")
+            axs[2].contour(lab, levels=[0.5], colors=col, linewidths=1.4 if t["kind"] == "medium" else 1.0)
     fig.subplots_adjust(left=0.01, right=0.99, top=0.93, bottom=0.01, wspace=0.03)
     fig.savefig(path)
 

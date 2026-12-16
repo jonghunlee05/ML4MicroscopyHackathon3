@@ -1,0 +1,57 @@
+variant,ts,label,ncc,margin_z,stability_nm,cross_rec_nm,seconds
+current (MIND + NGF),001,uncertain,0.475,19.082,11.118,6.074,272.100
+current (MIND + NGF),005,uncertain,0.309,16.369,8.903,1.562,108.900
+current (MIND + NGF),009,reliable,0.430,16.890,0.015,3.786,265.000
+current (MIND + NGF),013,reliable,0.343,16.094,0.028,1.554,204.500
+current (MIND + NGF),002,uncertain,0.506,7.064,7.741,11.644,169.300
+current (MIND + NGF),006,unreliable,0.115,5.875,12.045,58.744,248.000
+current (MIND + NGF),010,uncertain,0.369,17.433,16.148,26.852,259.500
+current (MIND + NGF),015,reliable,0.486,11.358,1.603,1.399,144.400
+current (MIND + NGF),003,reliable,0.423,17.884,0.008,3.529,268.800
+current (MIND + NGF),007,reliable,0.378,7.359,0.577,3.232,240.400
+current (MIND + NGF),011,reliable,0.373,17.397,0.015,1.686,302.900
+current (MIND + NGF),004,reliable,0.358,18.811,1.523,0.709,309.100
+current (MIND + NGF),008,unreliable,0.247,2.830,29.769,9.612,98.000
+current (MIND + NGF),012,reliable,0.407,18.807,2.452,1.101,249.800
++ wedge,001,uncertain,0.466,19.082,13.335,6.368,338.500
++ wedge,005,reliable,0.317,16.369,1.865,92.240,792.100
++ wedge,009,reliable,0.429,16.890,0.022,2.250,284.000
++ wedge,013,reliable,0.343,16.094,0.952,1.581,244.400
++ wedge,002,uncertain,0.515,7.064,12.654,18.138,372.300
++ wedge,006,unreliable,0.132,5.875,39.325,42.698,307.700
++ wedge,010,reliable,0.375,17.433,0.015,81.776,422.600
++ wedge,015,reliable,0.486,11.358,1.655,1.020,246.000
++ wedge,003,reliable,0.423,17.884,0.010,0.415,380.100
++ wedge,007,reliable,0.378,7.359,2.079,3.115,368.400
++ wedge,011,reliable,0.373,17.397,0.019,1.548,450.300
++ wedge,004,reliable,0.359,18.811,0.010,1.708,467.400
++ wedge,008,unreliable,0.247,2.830,27.401,35.744,180.700
++ wedge,012,uncertain,0.407,18.807,4.041,2.588,391.600
++ multistart,001,uncertain,0.474,19.082,5.963,10.786,1074.800
++ multistart,005,uncertain,0.311,16.369,6.947,1.277,415.100
++ multistart,009,reliable,0.433,16.890,0.013,1.421,644.000
++ multistart,013,reliable,0.343,16.094,0.010,2.170,463.800
++ multistart,002,uncertain,0.503,7.064,4.660,7.189,717.500
++ multistart,006,uncertain,0.119,5.875,1.202,46.523,744.100
++ multistart,010,reliable,0.366,17.433,1.017,88.275,717.300
++ multistart,015,reliable,0.486,11.358,0.427,1.003,292.300
++ multistart,003,reliable,0.423,17.884,0.005,3.450,684.700
++ multistart,007,reliable,0.378,7.359,0.834,4.060,648.600
++ multistart,011,reliable,0.373,17.397,0.009,1.674,774.300
++ multistart,004,reliable,0.358,18.811,0.005,0.536,762.600
++ multistart,008,unreliable,0.250,2.830,16.314,20.073,243.000
++ multistart,012,reliable,0.407,18.807,0.012,1.094,686.500
++ wedge + multistart,001,uncertain,0.472,19.082,7.747,16.570,953.100
++ wedge + multistart,005,reliable,0.317,16.369,0.018,88.779,1940.700
++ wedge + multistart,009,reliable,0.430,16.890,0.022,2.405,490.300
++ wedge + multistart,013,reliable,0.343,16.094,0.010,1.789,630.900
++ wedge + multistart,002,uncertain,0.516,7.064,5.631,9.866,690.100
++ wedge + multistart,006,unreliable,0.137,5.875,12.182,51.057,626.300
++ wedge + multistart,010,reliable,0.375,17.433,0.015,82.106,915.100
++ wedge + multistart,015,reliable,0.486,11.358,0.765,0.980,600.500
++ wedge + multistart,003,reliable,0.423,17.884,0.011,0.390,805.400
++ wedge + multistart,007,reliable,0.377,7.359,0.961,2.126,807.700
++ wedge + multistart,011,reliable,0.373,17.397,0.030,1.599,1356.300
++ wedge + multistart,004,reliable,0.358,18.811,0.030,2.632,1509.900
++ wedge + multistart,008,unreliable,0.246,2.830,20.812,33.732,425.200
++ wedge + multistart,012,reliable,0.407,18.807,0.012,2.574,872.300
