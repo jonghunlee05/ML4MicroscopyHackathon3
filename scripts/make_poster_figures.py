@@ -47,11 +47,11 @@ def flat(img, s=25):
     return np.clip((img - lo) / (hi - lo), 0, 1)
 
 
-def box(ax, x, y, w, h, title, lines=(), fc="#f2f4f6", ec="#c2c2c2", fs=11):
+def box(ax, x, y, w, h, title, lines=(), fc="#f2f4f6", ec="#c2c2c2", fs=11, step=0.29, top=0.5):
     ax.add_patch(FancyBboxPatch((x, y), w, h, boxstyle="round,pad=0.02,rounding_size=0.06", fc=fc, ec=ec, lw=1.3))
     ax.text(x + 0.12, y + h - 0.15, title, ha="left", va="top", fontsize=fs, fontweight="bold", color=INK)
     for i, ln in enumerate(lines):
-        ax.text(x + 0.12, y + h - 0.5 - i * 0.29, ln, ha="left", va="top", fontsize=fs - 2.2, color=INK2)
+        ax.text(x + 0.12, y + h - top - i * step, ln, ha="left", va="top", fontsize=fs - 2.2, color=INK2)
 
 
 def arrow(ax, a, b, color="#9aa3ab", rad=0.0, lw=1.8):
@@ -86,12 +86,15 @@ def workflow():
         arrow(ax, (xs[i] + W, 6.45), (xs[i + 1], 6.45))
         arrow(ax, (xs[i + 1], 3.75), (xs[i] + W, 3.75))
     arrow(ax, (xs[3] + W / 2, 5.6), (xs[3] + W / 2, 4.5), rad=0.0)
-    # side studies
-    box(ax, 0.3, 0.35, 4.6, 1.75, "Side study: evidence ablation", ["ablation_2d.py — margin per channel", "intensity 8.7 → slab 12.0 → membrane 15.4", "fused 17.7 (used)"], fc="#fff7ec", ec=ORANGE)
-    box(ax, 5.2, 0.35, 4.6, 1.75, "Side study: learned channel", ["learned_channel.py — Siamese CNN, Kaggle GPU", "63 min; held-out margin 6.6", "no gain when fused → not used"], fc="#fff7ec", ec=ORANGE)
-    box(ax, 10.1, 0.35, 4.6, 1.75, "Compute", ["GitHub Actions + Kaggle CPU (main runs)", "Kaggle GPU only for the CNN", "laptop: figures, export, tests (9 pass)"], fc="#f2f4f6")
-    arrow(ax, (2.6, 2.1), (xs[3] + 0.6, 5.6), color=ORANGE, rad=-0.15)
-    arrow(ax, (7.5, 2.1), (xs[3] + 1.2, 5.6), color=ORANGE, rad=-0.1)
+    # side studies (feed the choice of evidence in step 4)
+    bw = 3.4
+    side = [("Side study: evidence ablation", ["ablation_2d.py — margin per channel", "intensity 8.7 → slab 12.0", "membrane 15.4 → fused 17.7"], "#fff7ec", ORANGE),
+            ("Side study: learned channel", ["learned_channel.py — Siamese CNN", "Kaggle GPU 63 min; margin 6.6", "no gain when fused → not used"], "#fff7ec", ORANGE),
+            ("New: MIND + NGF", ["MIND 2D channel: fused 22.6 z", "NGF term in 3D objective", "full runs on GitHub (pending)"], "#e2f5e5", "#0aac23"),
+            ("Compute", ["GitHub Actions + Kaggle (CPU)", "Kaggle GPU only for the CNN", "laptop: figures, tests (12 pass)"], "#f2f4f6", "#c2c2c2")]
+    for i, (t, ln, fc, ec) in enumerate(side):
+        box(ax, 0.3 + i * (bw + 0.27), 0.35, bw, 1.75, t, ln, fc=fc, ec=ec, fs=10.5)
+    ax.text(0.3, 2.35, "Side studies — they decided which evidence step 4 uses", fontsize=11, color=ORANGE, fontweight="bold")
     ax.text(0.3, 8.05, "End-to-end workflow", fontsize=15, fontweight="bold", color=INK, va="top")
     ax.text(5.0, 8.05, "each box: script · what it does · key number", fontsize=11, color=INK2, va="top")
     save(fig, "poster_workflow.png")
@@ -101,7 +104,7 @@ def workflow():
 def transform():
     fig, axs = plt.subplots(1, 2, figsize=(14, 5.6), gridspec_kw={"width_ratios": [1.45, 1]})
     ax = axs[0]
-    ax.set_xlim(-60, 1250)
+    ax.set_xlim(-60, 1180)
     ax.set_ylim(1180, -90)
     ax.set_aspect("equal")
     ax.axis("off")
@@ -109,7 +112,7 @@ def transform():
     ax.text(1122 / 2, 1160, "medium-mag frame: 1122 × 1122 voxels, 40 Å (4.5 µm)", ha="center", va="top", color=INK2)
     th = np.deg2rad(12)  # exaggerated for visibility (real: 1.07°)
     side = 552 * 0.275 * 1.035 * 1.6
-    c = np.array([520.0, 640.0])
+    c = np.array([760.0, 330.0])
     R = np.array([[np.cos(th), -np.sin(th)], [np.sin(th), np.cos(th)]])
     sq = np.array([[-1, -1], [-1, 1], [1, 1], [1, -1]]) * side / 2
     pts = (R @ sq.T).T + c
@@ -124,9 +127,11 @@ def transform():
     ax.text(c[1] - side / 2 - 10, c[0] + side / 2 + 60, r"side $= 552\,s_0\,\rho \approx 157$ voxels", fontsize=11, color=INK2)
     ax.text(-40, -50, r"$\mathbf{x}_l = A\,\mathbf{x}_h + \mathbf{t},\qquad A = s_0\,\rho\,R_z(\theta)\,R_y(\varphi_y)\,R_x(\varphi_x)\,F$",
             fontsize=15, color=INK)
-    ax.text(680, 200, r"$s_0 = \dfrac{v_h}{v_l} = \dfrac{11\,\mathrm{\AA}}{40\,\mathrm{\AA}} = 0.275$", fontsize=14)
-    ax.text(680, 330, r"$\rho = e^{\kappa/100} \approx 1.035$" + "\n(fitted scale correction)", fontsize=13, color=INK2)
-    ax.text(680, 1050, "rotation drawn 12° for visibility (real: 1.07°)", fontsize=9.5, color=INK2, style="italic")
+    ax.text(500, 170, r"$s_0 = v_h / v_l = 11\,\mathrm{\AA} / 40\,\mathrm{\AA} = 0.275$", fontsize=14)
+    ax.text(500, 300, r"$\rho = e^{\kappa/100} \approx 1.035$", fontsize=14, color=INK2)
+    ax.text(500, 370, "(fitted scale correction)", fontsize=13, color=INK2)
+    ax.text(500, 450, r"$F$ = axis flips (none needed here)", fontsize=12, color=INK2)
+    ax.text(560, 1050, "rotation drawn 12° for visibility (real: 1.07°)", fontsize=9.5, color=INK2, style="italic")
     # corner distance
     ax = axs[1]
     ax.set_xlim(-1.4, 1.6)
@@ -144,10 +149,11 @@ def transform():
     for j in range(4):
         ax.plot([sq[j, 0], sq2[j, 0]], [sq[j, 1], sq2[j, 1]], color=INK if j == k else "#9aa3ab", lw=2.2 if j == k else 1)
     ax.text(sq2[k, 0] + 0.05, sq2[k, 1] + 0.08, "worst corner", fontsize=11)
-    ax.text(-1.35, 1.5, "Corner distance (accuracy and stability metric)", fontsize=12.5, fontweight="bold", va="top")
+    ax.text(-1.35, 1.55, "Corner distance: one number for pose error", fontsize=12.5, fontweight="bold", va="top")
+    ax.text(-0.95, 0.85, r"$M_1$", fontsize=15, color=BLUE)
+    ax.text(0.85, 1.25, r"$M_2$", fontsize=15, color=ORANGE)
     ax.text(-1.35, -1.25, r"$d(M_1,M_2)=\max_{k=1..8}\;\|M_1\mathbf{c}_k-M_2\mathbf{c}_k\|$", fontsize=15)
     ax.text(-1.35, -1.45, "combines shift, rotation and scale error into one length", fontsize=10, color=INK2)
-    ax.legend(loc="upper right", frameon=False, fontsize=12)
     save(fig, "poster_transform.png")
 
 
@@ -159,7 +165,8 @@ def slab(med):
     ax.imshow(flat(xz, 15), cmap="gray", aspect=2.2)
     ax.axhspan(-0.5, 50, color=ORANGE, alpha=0.18)
     ax.axhline(50, color=ORANGE, lw=2, ls="--")
-    ax.text(10, 45, "slab z 0–50: contains the specimen", color=ORANGE, fontsize=12, fontweight="bold", va="bottom")
+    ax.text(10, 45, "slab z 0–50: contains the specimen", color=INK, fontsize=12, fontweight="bold", va="bottom",
+            bbox=dict(boxstyle="round", fc="white", ec=ORANGE, alpha=0.9))
     ax.text(10, 140, "z 50–150: empty ice, noise, reconstruction artefacts", color="white", fontsize=11, va="bottom")
     ax.set_title("Real side view of the medium-mag tomogram (x–z, averaged over 120 y-slices)", loc="left", fontsize=12)
     ax.set_xlabel("x (voxels, 40 Å)")
@@ -199,18 +206,17 @@ def search_and_fusion(med, high, r003):
     cyx = (np.array(ti.shape) - 1) / 2
     disc = (yy - cyx[0]) ** 2 + (xx - cyx[1]) ** 2 <= rad ** 2
     a0 = fig.add_subplot(gs[0, 0]); a0.imshow(np.where(disc, ti, np.nan), cmap="gray"); a0.set_title("template t (ts_003)", fontsize=11, loc="left")
-    a1 = fig.add_subplot(gs[0, 1]); a1.imshow(disc, cmap="Greys"); a1.set_title("disc mask m (n pixels)", fontsize=11, loc="left")
+    a1 = fig.add_subplot(gs[0, 1]); a1.imshow(disc, cmap="gray", vmin=0, vmax=1); a1.set_title("disc mask m (n pixels)", fontsize=11, loc="left")
     a2 = fig.add_subplot(gs[0, 2]); a2.imshow(flat(L, 30), cmap="gray"); a2.set_title("medium slab image f (1122²)", fontsize=11, loc="left")
     a3 = fig.add_subplot(gs[0, 3])
     full = np.full(L.shape, np.nan); full[rad:rad + ci["best_map"].shape[0], rad:rad + ci["best_map"].shape[1]] = ci["best_map"]
-    a3.imshow(gaussian_filter(np.nan_to_num(full), 2), cmap="magma", vmin=0)
+    sm3 = gaussian_filter(np.nan_to_num(full), 3)
+    a3.imshow(sm3, cmap="magma", vmin=0, vmax=0.35 * sm3.max())
     iy, ix = np.unravel_index(np.nanargmax(full), full.shape)
     a3.plot(ix, iy, "o", mfc="none", mec="white", ms=16, mew=2)
     a3.set_title("NCC(u) for every position u", fontsize=11, loc="left")
     for a in (a0, a1, a2, a3):
         a.axis("off")
-    for x0 in (0.305, 0.555):
-        fig.text(x0, 0.62, "→", fontsize=26, color=INK2, ha="center")
     ax = fig.add_subplot(gs[1, :]); ax.axis("off")
     ax.text(0.0, 0.85, r"$\mathrm{NCC}(\mathbf{u})=\dfrac{\sum_p m(p)\,\tilde t(p)\,f(\mathbf{u}+p)}{\|\tilde t\|\,\sqrt{S_2(\mathbf{u})-S_1(\mathbf{u})^2/n}}$",
             fontsize=17, va="top")
@@ -222,10 +228,12 @@ def search_and_fusion(med, high, r003):
     # 5. fusion and margin
     def crop(m):
         return m
-    fig, axs = plt.subplots(1, 3, figsize=(15, 5.4))
+    fig, axs = plt.subplots(1, 3, figsize=(15, 5.0))
+    fig.subplots_adjust(bottom=0.12, wspace=0.05)
     for a, Z, name in zip(axs, [Zi, Zm, F], ["intensity  $Z_1$", "membrane  $Z_2$", r"fused  $S=\frac{1}{K}\sum_k Z_k$"]):
         z = np.where(np.isfinite(Z), Z, np.nan)
-        a.imshow(gaussian_filter(np.nan_to_num(z), 1.5), cmap="magma", vmin=0, vmax=np.nanmax(z) * 0.6)
+        zs = gaussian_filter(np.nan_to_num(z), 3)
+        a.imshow(zs, cmap="magma", vmin=0, vmax=zs.max() * 0.35)
         iy, ix = np.unravel_index(np.nanargmax(z), z.shape)
         best = z[iy, ix]
         zz = z.copy()
@@ -239,7 +247,7 @@ def search_and_fusion(med, high, r003):
                transform=a.transAxes, color="white", fontsize=12, va="bottom",
                bbox=dict(boxstyle="round", fc="black", alpha=0.55, ec="none"))
         a.axis("off")
-    fig.text(0.01, -0.04, r"$Z_k(\mathbf{u})=\dfrac{S_k(\mathbf{u})-\mu_k}{\sigma_k}$" + "      " +
+    fig.text(0.01, 0.06, r"$Z_k(\mathbf{u})=\dfrac{S_k(\mathbf{u})-\mu_k}{\sigma_k}$" + "      " +
              r"$\Delta=S(\mathbf{u}_1)-\max_{\|\mathbf{u}-\mathbf{u}_1\|>r}S(\mathbf{u})$" +
              "      green circle = best, white square = runner-up outside one template radius (dotted box)", fontsize=14, va="top")
     save(fig, "poster_fusion.png")
@@ -278,14 +286,16 @@ def hessian_fig(med, fused):
     a = fig.add_subplot(gs[2])
     a.plot(s, prof, color=INK, lw=2, label="intensity across the line")
     a2 = a.twinx()
-    d2 = np.gradient(np.gradient(prof, s), s)
+    from scipy.ndimage import gaussian_filter1d
+
+    d2 = gaussian_filter1d(prof, 6, order=2) / (s[1] - s[0]) ** 2
     a2.plot(s, d2, color=ORANGE, lw=2, ls="--", label=r"curvature $\partial^2 f/\partial n^2$")
     a2.axhline(0, color=GRID, lw=1)
     a2.spines["right"].set_visible(True)
     a.set_xlabel("distance across membrane (pixels)")
     a.set_title("dark line ⇒ curvature across it is large and positive", loc="left", fontsize=11)
-    a.legend(loc="upper left", frameon=False, fontsize=9)
-    a2.legend(loc="upper right", frameon=False, fontsize=9)
+    a.legend(loc="lower left", frameon=False, fontsize=9)
+    a2.legend(loc="lower right", frameon=False, fontsize=9)
     a = fig.add_subplot(gs[3]); a.axis("off")
     a.text(0, 0.98, "Hessian ridge measure (Sato-type)", fontsize=12.5, fontweight="bold", va="top")
     a.text(0, 0.82, r"$H_\sigma=\sigma^2\,(\,f_{yy},\ f_{yx}\ ;\ f_{xy},\ f_{xx}\,)$", fontsize=16, va="top")
@@ -304,7 +314,8 @@ def jointfit(free, shared):
         a = v["in_plane_angle_deg"] % 360
         col = "#0aac23" if t in used else ("#9aa3ab" if a < 10 else "#dc3c3d")
         ax.scatter(a, v["ncc"], s=80, color=col, edgecolor="white", lw=1.5, zorder=3)
-        ax.text(a + 6, v["ncc"], t, fontsize=9, color=INK2, va="center")
+        dy = {"009": 0.006, "003": -0.004, "013": 0.005, "010": -0.006}.get(t, 0) if a < 10 else 0
+        ax.text(a + 6, v["ncc"] + dy, t, fontsize=9, color=INK2, va="center")
     ax.set_xlim(-15, 360)
     ax.set_xlabel("free-fit in-plane angle θ (degrees)")
     ax.set_ylabel("free-fit 3D NCC")
@@ -320,9 +331,10 @@ def jointfit(free, shared):
             continue
         col = "#0aac23" if t in used else "#9aa3ab"
         ax.scatter(a, v["relative_scale"], s=90, color=col, edgecolor="white", lw=1.5, zorder=3)
-        ax.text(a + 0.02, v["relative_scale"] + 0.0006, t, fontsize=9, color=INK2)
+        off = {"009": (0.01, -0.0016), "013": (0.02, -0.0016)}.get(t, (0.02, 0.0006))
+        ax.text(a + off[0], v["relative_scale"] + off[1], t, fontsize=9, color=INK2)
     ax.errorbar(a0, s0, xerr=shared["angle_sd"], yerr=shared["rel_scale_sd"], fmt="*", ms=18, color=BLUE, capsize=5, zorder=4)
-    ax.text(a0 + 0.05, s0 - 0.0045, r"shared prior: $\theta=1.07^\circ\pm0.17^\circ$, $\rho=1.035\pm0.003$", color=BLUE, fontsize=11)
+    ax.text(0.55, 1.013, r"shared prior (star): $\theta=1.07^\circ\pm0.17^\circ$, $\rho=1.035\pm0.003$", color=BLUE, fontsize=11)
     ax.set_xlabel("θ (degrees)")
     ax.set_ylabel("relative scale ρ")
     ax.set_xlim(0.5, 1.4)
@@ -367,7 +379,7 @@ def labels(fused):
         ax.text(v["candidate_margin"] + 0.35, v["ncc"] + 0.008, t, fontsize=10, color=INK2)
     ax.axvline(4.0, color=INK2, ls="--")
     ax.axhline(0.2, color=INK2, ls="--")
-    ax.text(4.2, 0.08, "margin ≥ 4 z", fontsize=10, color=INK2)
+    ax.text(4.2, 0.47, "margin ≥ 4 z", fontsize=10, color=INK2)
     ax.text(14, 0.205, "NCC ≥ 0.2", fontsize=10, color=INK2, va="bottom")
     ax.set_xlabel("margin Δ over the runner-up position (z)")
     ax.set_ylabel("final 3D NCC")
@@ -377,7 +389,7 @@ def labels(fused):
     ax.axis("off")
     ax.set_xlim(0, 10)
     ax.set_ylim(0, 10)
-    box(ax, 0.2, 7.0, 9.6, 2.6, "Three questions per tomogram", ["1  Do the volumes correlate?   NCC ≥ 0.2", "2  Is the position unique?   Δ ≥ 4 z", "3  Is it reproducible?   restart median ≤ 1 voxel"], fs=12)
+    box(ax, 0.2, 6.9, 9.6, 2.9, "Three questions per tomogram", ["1  Do the volumes correlate?   NCC ≥ 0.2", "2  Is the position unique?   Δ ≥ 4 z", "3  Is it reproducible?   restart median ≤ 1 voxel"], fs=12, step=0.62, top=0.95)
     for (y, lab, txt) in [(4.9, "reliable", "all three yes  →  8 tomograms"), (3.2, "uncertain", "two yes  →  4 (all fail only Q3)"), (1.5, "unreliable", "fewer  →  2 (candidates only)")]:
         col = STATUS[lab][0]
         ax.add_patch(FancyBboxPatch((0.2, y), 9.6, 1.35, boxstyle="round,pad=0.02,rounding_size=0.1", fc="white", ec=col, lw=2.5))
@@ -421,17 +433,17 @@ def learned():
     fig, axs = plt.subplots(1, 2, figsize=(15, 4.8), gridspec_kw={"width_ratios": [1.6, 1]})
     ax = axs[0]
     ax.set_xlim(0, 12)
-    ax.set_ylim(0, 5)
+    ax.set_ylim(0, 5.9)
     ax.axis("off")
-    box(ax, 0.1, 3.1, 2.3, 1.6, "high-mag template T", ["48 × 48 px"], fs=10.5)
-    box(ax, 0.1, 0.5, 2.3, 1.6, "medium search S", ["(48 + 64) px window"], fs=10.5)
-    box(ax, 3.1, 3.1, 2.5, 1.6, r"encoder $\varphi_h$", ["4 conv layers, 32 wide", "dilation 1, 2, 4, 2 → 8 ch"], fc="#dbe9fa", ec=BLUE, fs=10.5)
+    box(ax, 0.1, 3.1, 2.3, 1.6, "template T", ["high-mag, 48²"], fs=10.5)
+    box(ax, 0.1, 0.5, 2.3, 1.6, "search S", ["medium, 112²"], fs=10.5)
+    box(ax, 3.1, 3.1, 2.5, 1.6, r"encoder $\varphi_h$", ["4 conv, width 32", "dilations 1,2,4,2", "→ 8 channels"], fc="#dbe9fa", ec=BLUE, fs=10.5)
     box(ax, 3.1, 0.5, 2.5, 1.6, r"encoder $\varphi_l$", ["same design,", "separate weights"], fc="#dbe9fa", ec=BLUE, fs=10.5)
     box(ax, 6.4, 1.8, 2.5, 1.6, "correlate", [r"$\varphi_h(T)\star\varphi_l(S)$", "65 × 65 offsets"], fc="#fde3d6", ec=ORANGE, fs=10.5)
     box(ax, 9.6, 1.8, 2.3, 1.6, "softmax + CE", ["true offset j*", "loss = −log p(j*)"], fc="#e2f5e5", ec="#0aac23", fs=10.5)
     arrow(ax, (2.4, 3.9), (3.1, 3.9)); arrow(ax, (2.4, 1.3), (3.1, 1.3))
     arrow(ax, (5.6, 3.9), (6.4, 3.0)); arrow(ax, (5.6, 1.3), (6.4, 2.2)); arrow(ax, (8.9, 2.6), (9.6, 2.6))
-    ax.text(0.1, 4.95, r"$\ell_j=4\,e^{\log\tau}\cdot z\!\left((\varphi_h(T)\star\varphi_l(S))_j\right),\qquad p_j=e^{\ell_j}/\sum_{j'}e^{\ell_{j'}}$", fontsize=14, va="top")
+    ax.text(0.1, 5.85, r"$\ell_j=4\,e^{\log\tau}\cdot z\!\left((\varphi_h(T)\star\varphi_l(S))_j\right),\qquad p_j=e^{\ell_j}/\sum_{j'}e^{\ell_{j'}}$", fontsize=14, va="top")
     ax.text(6.4, 0.9, "trained on the 8 reliable placements;\ntested only on tomograms it never saw", fontsize=10, color=INK2, va="top")
     ax = axs[1]
     names = ["intensity", "membrane", "learned", "fused\n(classical)", "fused\n+ learned"]
@@ -455,7 +467,7 @@ def occupied():
     ax.set_aspect("equal")
     ax.axis("off")
     ax.add_patch(Rectangle((0, 0.3), 1.4, 1.4, fc="#e2f5e5", ec="#0aac23", lw=2.5))
-    ax.text(0.7, 1.0, "placed\n(occupied)", ha="center", va="center", fontsize=11)
+    ax.text(0.45, 1.0, "placed\n(occupied)", ha="center", va="center", fontsize=11)
     ax.add_patch(Rectangle((0.95, 0.55), 1.4, 1.4, fc="none", ec="#dc3c3d", lw=2.5, ls="--"))
     ax.add_patch(Rectangle((0.95, 0.55), 0.45, 1.15, fc="#dc3c3d", alpha=0.25, ec="none"))
     ax.text(1.65, 2.05, "candidate u", ha="center", fontsize=11, color="#dc3c3d")
@@ -468,6 +480,75 @@ def occupied():
     ax.text(0, 0.38, r"exclude $\mathbf{u}$ if $o(\mathbf{u})>0.25$ for any confidently placed footprint", fontsize=13, va="top")
     ax.text(0, 0.18, "w = footprint side. On this dataset it changes nothing (safeguard).", fontsize=11, color=INK2, va="top")
     save(fig, "poster_occupied.png")
+
+
+def mind_ngf(med, high, r003, abl_csv):
+    import pandas as pd
+    from scipy.ndimage import binary_erosion
+
+    from hackathon_alignment.align import _sample, bandpass, downsample, ncc, ngf_similarity, standardize, voxel_size_zyx
+    from hackathon_alignment.channels import mind, project
+
+    fig = plt.figure(figsize=(15, 8.0))
+    gs = fig.add_gridspec(2, 6, height_ratios=[0.8, 1.05], hspace=0.3, wspace=0.35)
+    M = np.asarray(r003["matrix"])
+    cy, cx = (M @ np.array([33.5, 275.5, 275.5, 1]))[1:3].astype(int)
+    L = project(med, (0, 50))[cy - 80:cy + 80, cx - 80:cx + 80]
+    D = mind(L)
+    a = fig.add_subplot(gs[0, 0]); a.imshow(flat(L, 20), cmap="gray"); a.set_title("slab crop (ts_003 area)", loc="left", fontsize=10.5); a.axis("off")
+    for k, (lab, ax_i) in enumerate(zip([r"$r=(0,+2)$", r"$r=(+2,0)$", r"$r=(0,-2)$", r"$r=(-2,0)$"], range(1, 5))):
+        a = fig.add_subplot(gs[0, ax_i]); a.imshow(D[k], cmap="viridis"); a.set_title("MIND " + lab, loc="left", fontsize=10.5); a.axis("off")
+    a = fig.add_subplot(gs[0, 5]); a.axis("off")
+    a.text(0, 1.0, "MIND descriptor", fontsize=12.5, fontweight="bold", va="top")
+    a.text(0, 0.83, r"$D(p,r)=G_\sigma\ast\left(f(p)-f(p+r)\right)^2$", fontsize=12, va="top")
+    a.text(0, 0.63, r"$V(p)=\frac{1}{4}\sum_r D(p,r)$", fontsize=12, va="top")
+    a.text(0, 0.43, r"$\mathrm{MIND}(p,r)=e^{-D(p,r)/V(p)}$", fontsize=12, va="top")
+    a.text(0, 0.22, "structure, not brightness:\nsame result if contrast is\ninverted or rescaled", fontsize=10, color=INK2, va="top")
+
+    df = pd.read_csv(abl_csv)
+    t = df[df.reliability != "unreliable"].groupby("channel").margin_z.mean()
+    keys = ["intensity_slab", "membrane_slab", "mind_slab", "fused_slab", "fused3_slab"]
+    names = ["intensity", "membrane", "MIND", "int + mem\n(current)", "int + mem\n+ MIND"]
+    a = fig.add_subplot(gs[1, :3])
+    cols = ["#c2c2c2", "#c2c2c2", "#0aac23", ORANGE, "#0a7a1a"]
+    a.barh(names[::-1], [t[k] for k in keys][::-1], color=cols[::-1], height=0.6)
+    for i, k in enumerate(keys[::-1]):
+        a.text(t[k] + 0.3, i, f"{t[k]:.1f}", va="center", fontsize=11)
+    a.set_xlim(0, 27)
+    a.set_xlabel("mean margin Δ (z), 12 placed tomograms, slab z 0–50")
+    a.set_title("2D: adding MIND widens the margin (all 12 still found)", loc="left", fontsize=12)
+
+    # NGF vs NCC around the solution (ts_003)
+    hp = None
+    vl = np.array([40.0, 40.0, 40.0])
+    sc = np.array([11.0, 11.0, 11.0]) / vl
+    tm = downsample(high, sc)
+    c = (np.array(tm.shape) - 1) / 2
+    tm = standardize(bandpass(tm, 1.0, 10))
+    vol = standardize(bandpass(med[:, cy - 120:cy + 120, cx - 120:cx + 120], 1.0, 10))
+    A = M[:3, :3] @ np.diag(1 / sc)
+    t0 = (M @ np.r_[c / sc, 1])[:3] - np.array([0, cy - 120, cx - 120])
+    shifts = np.arange(-10, 10.5, 1.0)
+    vals = []
+    for dx in shifts:
+        v = _sample(vol, A, t0 + np.array([0, 0, dx]), c, tm.shape)
+        m = np.isfinite(v)
+        vals.append((ncc(v[m], tm[m]), ngf_similarity(v, tm, binary_erosion(m))))
+    vals = np.asarray(vals)
+    far = np.abs(shifts) >= 6
+    a = fig.add_subplot(gs[1, 3:])
+    for j, (lab, col, ls) in enumerate([("NCC", BLUE, "-"), ("NGF", "#0aac23", "--")]):
+        z = (vals[:, j] - vals[far, j].mean()) / vals[far, j].std()
+        a.plot(shifts * 4, z, color=col, ls=ls, lw=2.2, marker="o", ms=4, label=f"{lab} (raw {vals[10, j]:.3f} at 0)")
+    a.axhline(0, color=GRID)
+    a.set_xlabel("shift from the solution along x (nm)")
+    a.set_ylabel("score in units of its off-target spread")
+    a.set_title("3D: NGF also peaks at the solution (ts_003)", loc="left", fontsize=12)
+    a.legend(frameon=False, fontsize=10, loc="upper right")
+    fig.text(0.01, 0.0, r"NGF $=\mathrm{mean}_p\,\frac{(\nabla v\cdot\nabla t)^2}{(|\nabla v|^2+\varepsilon_v^2)(|\nabla t|^2+\varepsilon_t^2)}$"
+             r"      objective $J=(1-w)\,z_{\mathrm{NCC}}+w\,z_{\mathrm{NGF}}$, $w=0.5$, z-scores from 16 off-target poses per tomogram",
+             fontsize=13, va="top")
+    save(fig, "poster_mind_ngf.png")
 
 
 def main():
@@ -496,6 +577,7 @@ def main():
     crossrec(fused, raw, dec)
     learned()
     occupied()
+    mind_ngf(med, high, fused["003"], "results/ablation/ablation_2d_mind.csv")
 
 
 if __name__ == "__main__":
