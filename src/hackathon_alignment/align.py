@@ -227,6 +227,39 @@ def _sample(vol: NDArray, A: NDArray, t: NDArray, c: NDArray, shape: Sequence[in
     )
 
 
+def wedge_mask(shape: Sequence[int], max_tilt_deg: float = 55.0, soft_deg: float = 6.0) -> NDArray[np.float32]:
+    """Weight in rfftn space: 1 where a +-max_tilt tilt series about y measured Fourier space,
+    0 inside the missing wedge (the cone around kz in the kz-kx plane), with a soft edge.
+    Both magnifications are tilted about y over a similar range (measured: power falls off
+    past ~50-60 deg from kx at 11 A and 40 A), so after resampling one weight serves both."""
+    kz = np.fft.fftfreq(shape[0])[:, None, None]
+    kx = np.fft.rfftfreq(shape[2])[None, None, :]
+    ang = np.degrees(np.arctan2(np.abs(kz), np.abs(kx)))  # 0 = along kx, 90 = along kz
+    w = np.clip((max_tilt_deg + soft_deg / 2 - ang) / soft_deg, 0.0, 1.0)
+    return np.broadcast_to(w, (shape[0], shape[1], shape[2] // 2 + 1)).astype(np.float32)
+
+
+def wedge_filter(vol: NDArray, W: NDArray) -> NDArray[np.float32]:
+    """Keep only the Fourier components inside the measured region W (see wedge_mask)."""
+    return np.fft.irfftn(np.fft.rfftn(vol) * W, s=vol.shape, axes=(0, 1, 2)).astype(np.float32)
+
+
+def _sample_w(vol: NDArray, A: NDArray, t: NDArray, c: NDArray, shape: Sequence[int], W: NDArray | None = None) -> NDArray:
+    """_sample, then restricted to the commonly measured Fourier region W (NaN outside vol)."""
+    v = _sample(vol, A, t, c, shape)
+    if W is None:
+        return v
+    m = np.isfinite(v)
+    out = wedge_filter(np.where(m, v, 0.0), W)  # volumes are standardised, so 0 = mean
+    out[~m] = np.nan
+    return out
+
+
+def _nudge(rng: np.random.Generator) -> NDArray[np.float64]:
+    """Random start offset: rotation +-3 deg, tilts +-2 deg, shifts +-2 voxels, scale +-2 %."""
+    return np.r_[rng.uniform(-3, 3), rng.uniform(-2, 2, 2), rng.uniform(-2, 2, 3), rng.uniform(-2, 2)]
+
+
 _GRAD_CACHE: dict[int, tuple] = {}
 
 
@@ -256,18 +289,19 @@ def ngf_similarity(v: NDArray, tmpl: NDArray, valid: NDArray, eta: float = 0.5) 
     return float(np.mean(dot**2 / ((gv2 + eta * gv2.mean() + 1e-12) * (gt2 + eta * gt2.mean() + 1e-12))))
 
 
-def score_terms(vol: NDArray, tmpl: NDArray, A: NDArray, t: NDArray, c: NDArray) -> dict[str, float]:
-    """NCC and NGF separately at one pose."""
+def score_terms(vol: NDArray, tmpl: NDArray, A: NDArray, t: NDArray, c: NDArray,
+                W: NDArray | None = None) -> dict[str, float]:
+    """NCC and NGF separately at one pose (W: optional common-wedge weight, see wedge_mask)."""
     from scipy.ndimage import binary_erosion
 
-    v = _sample(vol, A, t, c, tmpl.shape)
+    v = _sample_w(vol, A, t, c, tmpl.shape, W)
     m = np.isfinite(v)
     if m.mean() < 0.3:
         return {"ncc": float("nan"), "ngf": float("nan")}
     return {"ncc": ncc(v[m], tmpl[m]), "ngf": ngf_similarity(v, tmpl, binary_erosion(m, iterations=1))}
 
 
-def _calibrate(vol, tmpl, A, t, c, weight, rng, n: int = 16, rmin: float = 6.0, rmax: float = 20.0):
+def _calibrate(vol, tmpl, A, t, c, weight, rng, n: int = 16, rmin: float = 6.0, rmax: float = 20.0, W=None):
     """Off-target mean and spread of NCC and NGF (poses shifted rmin-rmax voxels in-plane).
 
     Returns the objective spec (w, mu_ncc, sd_ncc, mu_ngf, sd_ngf): the 3D objective is then
@@ -279,7 +313,7 @@ def _calibrate(vol, tmpl, A, t, c, weight, rng, n: int = 16, rmin: float = 6.0, 
         if len(vals) >= n:
             break
         r, phi = rng.uniform(rmin, rmax), rng.uniform(0, 2 * np.pi)
-        tt = score_terms(vol, tmpl, A, t + np.array([0.0, r * np.sin(phi), r * np.cos(phi)]), c)
+        tt = score_terms(vol, tmpl, A, t + np.array([0.0, r * np.sin(phi), r * np.cos(phi)]), c, W)
         if np.isfinite(tt["ncc"]):
             vals.append((tt["ncc"], tt["ngf"]))
     v = np.asarray(vals)
@@ -287,10 +321,10 @@ def _calibrate(vol, tmpl, A, t, c, weight, rng, n: int = 16, rmin: float = 6.0, 
 
 
 def _score(vol: NDArray, tmpl: NDArray, A: NDArray, t: NDArray, c: NDArray, min_overlap: float = 0.6,
-           obj: tuple | None = None) -> float:
+           obj: tuple | None = None, W: NDArray | None = None) -> float:
     """3D objective: NCC, or with obj = (w, mu_n, sd_n, mu_g, sd_g) the z-scored mix
     (1 - w) (NCC - mu_n) / sd_n + w (NGF - mu_g) / sd_g."""
-    v = _sample(vol, A, t, c, tmpl.shape)
+    v = _sample_w(vol, A, t, c, tmpl.shape, W)
     m = np.isfinite(v)
     frac = float(m.mean())
     if frac < min_overlap:
@@ -312,9 +346,9 @@ def _At(x: NDArray, F: NDArray, t0: NDArray) -> tuple[NDArray, NDArray]:
     return A, t0 + x[3:6]
 
 
-def _refine(vol, tmpl, c, x0, F, t0, bounds, obj: tuple | None = None) -> tuple[NDArray, float]:
+def _refine(vol, tmpl, c, x0, F, t0, bounds, obj: tuple | None = None, W=None) -> tuple[NDArray, float]:
     res = minimize(
-        lambda x: -_score(vol, tmpl, *_At(x, F, t0), c, obj=obj),
+        lambda x: -_score(vol, tmpl, *_At(x, F, t0), c, obj=obj, W=W),
         x0,
         method="Powell",
         bounds=bounds,
@@ -462,14 +496,19 @@ def align_volumes(
     )
 
 
-def _stability(vol, tm, c, x, F, t0, bounds, n_restarts, rng, obj: tuple | None = None) -> NDArray[np.float64]:
-    """Corner distances (low voxels) between the solution and refinements from perturbed starts."""
+def _stability(vol, tm, c, x, F, t0, bounds, n_restarts, rng, obj: tuple | None = None, W=None,
+               levels: Sequence[tuple] | None = None) -> NDArray[np.float64]:
+    """Corner distances (low voxels) between the solution and refinements from perturbed starts.
+
+    levels: [(vol, tm, obj), ...] coarse to fine. If given, each restart runs through the same
+    coarse-to-fine schedule as the main fit; otherwise it is refined at (vol, tm) only."""
     A, t = _At(x, F, t0)
     lo, hi = [b[0] for b in bounds], [b[1] for b in bounds]
     dists = []
     for _ in range(n_restarts):
-        x0 = x + np.r_[rng.uniform(-3, 3), rng.uniform(-2, 2, 2), rng.uniform(-2, 2, 3), rng.uniform(-2, 2)]
-        xr, _ = _refine(vol, tm, c, np.clip(x0, lo, hi), F, t0, bounds, obj)
+        xr = np.clip(x + _nudge(rng), lo, hi)
+        for v_l, tm_l, obj_l in (levels or [(vol, tm, obj)]):
+            xr, _ = _refine(v_l, tm_l, c, xr, F, t0, bounds, obj_l, W)
         Ar, tr = _At(xr, F, t0)
         dists.append(corner_distance(homogeneous(Ar, tr - Ar @ c), homogeneous(A, t - A @ c), tm.shape))
     return np.asarray(dists) if dists else np.array([np.nan])
@@ -551,6 +590,9 @@ def align_volumes_constrained(
     max_overlap: float = 0.25,
     channels: Sequence[str] = ("intensity", "membrane"),
     ngf_weight: float = 0.0,
+    wedge_tilt: float | None = None,
+    n_starts: int = 1,
+    restart_continuation: bool = False,
 ) -> AlignmentResult:
     """Register `high` into `low` with rotation and scale held near shared values.
 
@@ -575,6 +617,13 @@ def align_volumes_constrained(
     is the MIND descriptor). ngf_weight: weight w of normalised gradient fields in the 3D
     objective, (1 - w) z_NCC + w z_NGF, each term in units of its off-target spread for this
     tomogram (0 = plain NCC). The reported ``ncc`` is always plain NCC.
+
+    wedge_tilt: if set (deg), the 3D score compares both volumes only on the Fourier region a
+    +-wedge_tilt tilt series about y measures (see wedge_mask), so missing-wedge artefacts in
+    either volume do not count. n_starts > 1: the coarse 3D refinement of each candidate is
+    started from that many points (the first unperturbed, the rest nudged as in the stability
+    test) and the best is kept. restart_continuation: stability restarts run through the same
+    coarse-to-fine schedule as the main fit instead of starting at the finest level.
     """
     log = print if verbose else (lambda *a, **k: None)
     scale = np.broadcast_to(np.asarray(scale_zyx, float), (3,)).copy()
@@ -629,7 +678,11 @@ def align_volumes_constrained(
     bounds = [(a0 - angle_halfwidth, a0 + angle_halfwidth), (ty - tilt_halfwidth, ty + tilt_halfwidth),
               (tx - tilt_halfwidth, tx + tilt_halfwidth), (-10, 10), (-shift_yx, shift_yx), (-shift_yx, shift_yx),
               (s0 - scale_halfwidth_pct, s0 + scale_halfwidth_pct)]
+    W = wedge_mask(tmpl_raw.shape, wedge_tilt) if wedge_tilt else None
     tm_levels = [standardize(bandpass(tmpl_raw, sm, highpass_sigma)) for sm in smoothing]
+    if W is not None:
+        tm_levels = [standardize(wedge_filter(tm, W)) for tm in tm_levels]
+    lo_b, hi_b = [b[0] for b in bounds], [b[1] for b in bounds]
     half = int(np.ceil(np.hypot(*tmpl_raw.shape[1:]) / 2)) + 8
 
     cands = []
@@ -643,11 +696,17 @@ def align_volumes_constrained(
         x = np.array([pk["angle"], ty, tx, 0, 0, 0, s0], float)
         A0, _ = _At(x, F, np.zeros(3))
         zs = np.arange(0, vol0.shape[0], 1.0)
-        zsc = [_score(vol0, tm_levels[0], A0, np.array([z, *(cyx - origin[1:])]), c) for z in zs]
+        zsc = [_score(vol0, tm_levels[0], A0, np.array([z, *(cyx - origin[1:])]), c, W=W) for z in zs]
         t0 = np.array([zs[int(np.argmax(zsc))], *(cyx - origin[1:])])
-        obj0 = _calibrate(vol0, tm_levels[0], A0, t0, c, ngf_weight, rng) if ngf_weight > 0 else None
-        x, sc = _refine(vol0, tm_levels[0], c, x, F, t0, bounds, obj0)
-        cands.append(dict(score=sc, obj=obj0, x=x, t0=t0, origin=origin, crop=crop, coarse=pk, vol0=vol0))
+        obj0 = _calibrate(vol0, tm_levels[0], A0, t0, c, ngf_weight, rng, W=W) if ngf_weight > 0 else None
+        best_s = None
+        for k in range(max(1, n_starts)):
+            xs = x if k == 0 else np.clip(x + _nudge(rng), lo_b, hi_b)
+            xk, sk = _refine(vol0, tm_levels[0], c, xs, F, t0, bounds, obj0, W)
+            if best_s is None or sk > best_s[1]:
+                best_s = (xk, sk)
+        x, sc = best_s
+        cands.append(dict(score=sc, obj=obj0, obj0=obj0, x=x, t0=t0, origin=origin, crop=crop, coarse=pk, vol0=vol0))
         log(f"  candidate (y,x) {cyx.round(0)} coarse {pk['score']:.3f} -> 3D NCC {sc:.3f}")
     cands.sort(key=lambda d: -d["score"])
 
@@ -656,8 +715,8 @@ def align_volumes_constrained(
         for sm, tm in zip(smoothing[1:], tm_levels[1:]):
             cd["vol"] = standardize(bandpass(cd["crop"], sm, highpass_sigma))
             Ac, tc = _At(cd["x"], F, cd["t0"])
-            cd["obj"] = _calibrate(cd["vol"], tm, Ac, tc, c, ngf_weight, rng) if ngf_weight > 0 else None
-            cd["x"], cd["fine"] = _refine(cd["vol"], tm, c, cd["x"], F, cd["t0"], bounds, cd["obj"])
+            cd["obj"] = _calibrate(cd["vol"], tm, Ac, tc, c, ngf_weight, rng, W=W) if ngf_weight > 0 else None
+            cd["x"], cd["fine"] = _refine(cd["vol"], tm, c, cd["x"], F, cd["t0"], bounds, cd["obj"], W)
     finalists = sorted(cands[:n_finalists], key=lambda d: -d["fine"])
     best = finalists[0]
     margin = best["fine"] - finalists[1]["fine"] if len(finalists) > 1 else float("nan")
@@ -666,8 +725,18 @@ def align_volumes_constrained(
 
     A, t = _At(best["x"], F, best["t0"])
     M = homogeneous(A, t + best["origin"] - A @ c) @ np.diag([*scale, 1.0])
-    dists = _stability(best["vol"], tm_levels[-1], c, best["x"], F, best["t0"], bounds, n_restarts, rng, best["obj"])
-    terms = score_terms(best["vol"], tm_levels[-1], A, best["t0"] + best["x"][3:6], c)
+    levels = None
+    if restart_continuation:
+        levels = [(best["vol0"], tm_levels[0], best["obj0"])]
+        for sm, tm in zip(smoothing[1:-1], tm_levels[1:-1]):  # intermediate levels, if any
+            levels.append((standardize(bandpass(best["crop"], sm, highpass_sigma)), tm, best["obj"]))
+        if len(smoothing) > 1:
+            levels.append((best["vol"], tm_levels[-1], best["obj"]))
+    dists = _stability(best["vol"], tm_levels[-1], c, best["x"], F, best["t0"], bounds, n_restarts, rng, best["obj"],
+                       W=W, levels=levels)
+    tm_plain = standardize(bandpass(tmpl_raw, smoothing[-1], highpass_sigma))  # report plain NCC / NGF
+    terms = score_terms(best["vol"], tm_plain, A, best["t0"] + best["x"][3:6], c)
+    ncc_wedge = score_terms(best["vol"], tm_levels[-1], A, best["t0"] + best["x"][3:6], c, W)["ncc"] if W is not None else None
     log(f"  best: angles {best['x'][:3].round(2)}, scale {np.exp(best['x'][6] / 100):.4f}, "
         f"NCC {terms['ncc']:.3f}, NGF {terms['ngf']:.3f}, margin {margin:.3f}, "
         f"stability median {np.median(dists):.2f} vox")
@@ -693,6 +762,10 @@ def align_volumes_constrained(
             "evidence": evidence,
             "channels": list(channels) if evidence == "fused" else None,
             "ngf_weight": ngf_weight,
+            "wedge_tilt": wedge_tilt,
+            "ncc_wedge": ncc_wedge,
+            "n_starts": n_starts,
+            "restart_continuation": restart_continuation,
             "ngf_3d": terms["ngf"],
             "objective": best["fine"],
             "objective_calibration": list(best["obj"]) if best["obj"] is not None else None,

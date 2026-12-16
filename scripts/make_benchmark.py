@@ -58,7 +58,7 @@ def missing_wedge(vol: np.ndarray, max_tilt_deg: float = 60.0) -> np.ndarray:
     kx = np.fft.rfftfreq(vol.shape[2])[None, None, :]
     keep = np.abs(kz) <= np.tan(np.deg2rad(max_tilt_deg)) * np.abs(kx) + 1e-9
     keep = np.broadcast_to(keep, F.shape)
-    return np.fft.irfftn(F * keep, s=vol.shape).astype(np.float32)
+    return np.fft.irfftn(F * keep, s=vol.shape, axes=(0, 1, 2)).astype(np.float32)
 
 
 def lowres_fraction(real: np.ndarray, scale: float) -> float:

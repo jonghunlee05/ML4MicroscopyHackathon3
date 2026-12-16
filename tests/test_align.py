@@ -180,3 +180,31 @@ def test_constrained_alignment_with_mind_and_ngf():
                                     channels=("intensity", "membrane", "mind"), ngf_weight=0.5)
     assert corner_distance(res.matrix, M_true, high.shape) < 1.0
     assert res.extra["objective_calibration"] is not None and np.isfinite(res.extra["ngf_3d"])
+
+
+def test_wedge_mask_removes_the_kz_cone():
+    """The common-wedge weight keeps the kx axis and removes the kz axis (tilt about y)."""
+    from hackathon_alignment.align import wedge_filter, wedge_mask
+
+    W = wedge_mask((16, 16, 16), 55.0)
+    assert W[0, 0, 4] == 1.0 and W[4, 0, 0] == 0.0
+    z, x = np.meshgrid(np.arange(16), np.arange(16), indexing="ij")
+    stripes_z = np.broadcast_to(np.cos(2 * np.pi * 3 * z / 16)[:, None, :], (16, 16, 16))  # varies along z only
+    stripes_x = np.broadcast_to(np.cos(2 * np.pi * 3 * x / 16)[:, None, :], (16, 16, 16))  # varies along x only
+    assert np.abs(wedge_filter(stripes_z, W)).max() < 1e-4
+    assert np.allclose(wedge_filter(stripes_x, W), stripes_x, atol=1e-4)
+
+
+def test_constrained_alignment_with_wedge_and_multistart():
+    """Wedge-aware scoring, several starts and coarse-to-fine restarts still recover a known transform."""
+    from hackathon_alignment.align import align_volumes_constrained
+
+    low, high, M_true = make_synthetic_pair(seed=6, scale=0.275 * 1.03, angle_deg=1.0, tilt_deg=(0.5, -0.5),
+                                            center_low=(22.0, 70.0, 90.0))
+    prior = {"angle": 1.0, "tilt_y": 0.0, "tilt_x": 0.0, "rel_scale": 1.03}
+    res = align_volumes_constrained(low, high, 0.275, prior, n_restarts=2, verbose=False, evidence="fused",
+                                    channels=("intensity", "membrane", "mind"), ngf_weight=0.5,
+                                    wedge_tilt=55.0, n_starts=3, restart_continuation=True)
+    assert corner_distance(res.matrix, M_true, high.shape) < 1.0
+    assert res.extra["n_starts"] == 3 and res.extra["ncc_wedge"] is not None
+    assert res.stability_median_vox < 1.0

@@ -79,6 +79,12 @@ def main() -> None:
     p.add_argument("--ngf-weight", type=float, default=None,
                    help="weight w of normalised gradient fields in the 3D objective (1-w) z_NCC + w z_NGF; "
                         "default 0.5 with --evidence fused, 0 (plain NCC) otherwise")
+    p.add_argument("--wedge-tilt", type=float, default=None,
+                   help="compare the volumes only on the Fourier region a +-tilt series about y measures (deg, e.g. 55)")
+    p.add_argument("--optimizer", choices=["powell", "multistart"], default="powell",
+                   help="multistart: several coarse Powell starts per candidate, and stability restarts that run "
+                        "the same coarse-to-fine schedule as the fit")
+    p.add_argument("--starts", type=int, default=6, help="starts per candidate with --optimizer multistart")
     p.add_argument("--reference", help="results.json of another run (e.g. the IsoNet joint fit) to compare positions with")
     args = p.parse_args()
     if args.ngf_weight is None:
@@ -115,7 +121,10 @@ def main() -> None:
                                         n_candidates=args.candidates, n_restarts=args.restarts,
                                         low_voxel_size_nm=nm, evidence=args.evidence,
                                         slab=tuple(args.slab) if args.slab else None, occupied_yx=occupied,
-                                        channels=args.channels, ngf_weight=args.ngf_weight)
+                                        channels=args.channels, ngf_weight=args.ngf_weight,
+                                        wedge_tilt=args.wedge_tilt,
+                                        n_starts=args.starts if args.optimizer == "multistart" else 1,
+                                        restart_continuation=args.optimizer == "multistart")
         d = res.to_dict()
         d["candidate_margin"] = d["extra"]["candidate_margin"]
         d["ngf_3d"] = d["extra"].get("ngf_3d")
