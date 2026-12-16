@@ -204,6 +204,8 @@ def coarse_search_2d(
         m[max(0, py - radius) : py + radius + 1, max(0, px - radius) : px + radius + 1] = -np.inf
     return {
         "peaks": peaks,
+        "best_map": np.where(good, best_map, np.nan),  # best score over angles; index + radius = centre (y, x)
+        "radius": radius,
         "angle": best["angle"],
         "center_yx": np.array([iy + radius, ix + radius], float),
         "score": best["score"],
