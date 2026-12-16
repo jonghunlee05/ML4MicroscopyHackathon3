@@ -147,8 +147,8 @@ const eqc = (parts, colW = W * 0.58 - 260) => {
 const kv = (k, v) => new Paragraph({ spacing: { after: 50 }, children: [txt(k + "  ", { bold: true }), ...runs(v)] });
 const note = (t) => new Paragraph({ spacing: { after: 50 }, children: runs(t).map((x) => x) });
 const panelNB = (title, sub_) => [
-  new Paragraph({ heading: HeadingLevel.HEADING_1, spacing: { before: 240, after: 60 }, children: [new TextRun(title)] }),
-  ...(sub_ ? [new Paragraph({ spacing: { after: 120 }, children: [txt(sub_, { italics: true, color: "5C5C5C" })] })] : []),
+  new Paragraph({ heading: HeadingLevel.HEADING_1, keepNext: true, spacing: { before: 240, after: 60 }, children: [new TextRun(title)] }),
+  ...(sub_ ? [new Paragraph({ keepNext: true, spacing: { after: 120 }, children: [txt(sub_, { italics: true, color: "5C5C5C" })] })] : []),
 ];
 const panel = (title, sub_) => [
   new Paragraph({ heading: HeadingLevel.HEADING_1, pageBreakBefore: true, children: [new TextRun(title)] }),
@@ -163,7 +163,8 @@ const K = FIG + "kd/";
 // one step of the walk-through: picture left, what goes in / what it does / what comes out right
 const stepRow = (n, title, img, pxW, pxH, wIn, lines) => {
   const a = Math.round(W * 0.6), c = W - a;
-  const w = Math.round(wIn * 96), h = Math.round((wIn * 96 * pxH) / pxW);
+  const wEff = Math.min(wIn, (1.55 * pxW) / pxH);
+  const w = Math.round(wEff * 96), h = Math.round((wEff * 96 * pxH) / pxW);
   figNo += 1;
   const left = new TableCell({
     width: { size: a, type: WidthType.DXA }, borders: noBorders, margins: { top: 60, bottom: 60, left: 0, right: 160 },
@@ -173,14 +174,14 @@ const stepRow = (n, title, img, pxW, pxH, wIn, lines) => {
   });
   const right = new TableCell({
     width: { size: c, type: WidthType.DXA }, borders: noBorders, shading: shade("F2F4F6"),
-    margins: { top: 140, bottom: 140, left: 200, right: 200 }, verticalAlign: D.VerticalAlign.CENTER,
+    margins: { top: 90, bottom: 90, left: 200, right: 200 }, verticalAlign: D.VerticalAlign.CENTER,
     children: [
       new Paragraph({ spacing: { after: 100 }, children: [txt(`Step ${n}`, { bold: true, color: "F47230", size: 22 }), txt("   " + title, { bold: true, color: "1F2A36", size: 24, font: "Cambria" })] }),
       ...lines.map(([k, v]) => new Paragraph({ spacing: { after: 70 }, children: [txt(k + "  ", { bold: true, color: "1F2A36" }), ...runs(v)] })),
     ],
   });
   return [new Table({ width: { size: W, type: WidthType.DXA }, columnWidths: [a, c], rows: [new TableRow({ cantSplit: true, children: [left, right] })] }),
-    new Paragraph({ spacing: { after: 160 }, children: [] })];
+    new Paragraph({ spacing: { after: 80 }, children: [] })];
 };
 
 // two images side by side with one caption
@@ -236,24 +237,24 @@ add(...table("Output: what the project asks for, and what we deliver.", ["Requir
   [0.22, 0.58, 0.2]));
 
 // ---------------------------------------------------------------- 2. step by step
-add(panelNB("2. From input to output, step by step", "What goes in, what each step does, what comes out. One high-mag tomogram (ts_003) is followed through the pipeline."));
+add(panelNB("2. From input to output, step by step", "Steps 1–6 work in 2D and find where the tomogram sits on the floor plan (x, y, rotation). Steps 7–9 work in 3D and find its depth, tilt and exact fit, then check it. One tomogram (ts_003) is followed throughout."));
 add(...stepRow(1, "Match the pixel size", FIG + "zoom.png", 2498, 740, 5.5, [
   ["In", "high-mag tomogram (11 Å voxels) and medium-mag tomogram (40 Å)"],
   ["Does", "blurs the high-mag volume, then shrinks it by 11/40 = 0.275 so one voxel means the same size in both"],
   ["Out", "a 19 × 152 × 152 template, directly comparable with the medium tomogram"]]));
 add(...stepRow(2, "Keep only the specimen", K + "slab.png", 1124, 582, 3.6, [
   ["In", "the 150-slice medium tomogram"],
-  ["Does", "the cell occupies only slices 0–50; the rest is ice and noise. Sum those slices into one image and band-pass filter it"],
-  ["Out", "a clean 2D overview (and the same for the template)"],
+  ["Does", "the cell occupies only slices 0–50; the rest is ice and noise. Squash those slices into one top-down image and band-pass filter it. No depth is chosen here; that is step 7"],
+  ["Out", "a clean top-down image (and the same for the template)"],
   ["Why", "the winning position stands out more: margin 8.7 → 12.0"]]));
 add(...stepRow(3, "Turn the images into evidence", K + "evidence.png", 2721, 943, 5.5, [
   ["In", "the two 2D images"],
   ["Does", "computes three views of each: raw intensity, membranes only (ridge filter, left) and MIND (each pixel compared with its shifted self, right)"],
   ["Out", "three image pairs that each say where the tomogram could be"],
   ["Why", "membranes and patterns do not change with contrast, so they match across magnifications better than raw grey levels"]]));
-add(...stepRow(4, "Score every position at once", FIG + "search.png", 1998, 902, 5.5, [
+add(...stepRow(4, "Score every position at once (FFT)", FIG + "search.png", 1998, 902, 5.5, [
   ["In", "each image pair, at every in-plane angle within ±3° of the shared angle"],
-  ["Does", "slides the template over the whole image using the FFT: every position is scored in one pass"],
+  ["Does", "slides the template over the whole image with the Fast Fourier Transform: in frequency space the correlation is one multiplication, so all ~1 million (x, y) positions are scored in one pass"],
   ["Out", "a score map per channel: bright = good match"],
   ["Why", "no starting guess is needed, so the search cannot get stuck in the wrong place"]]));
 add(...stepRow(5, "Combine the evidence and pick the winner", K + "fusion.png", 2710, 885, 5.5, [
@@ -268,7 +269,7 @@ add(...stepRow(6, "Use what all 14 have in common", K + "jointfit.png", 2557, 95
   ["Why", "fixes 3 tomograms that the free fit placed at a wrong angle: 9 → 12 placed"]]));
 add(...stepRow(7, "Refine the pose in 3D", K + "ngfpeak.png", 1437, 832, 3.6, [
   ["In", "the 2D position and the shared angle and scale"],
-  ["Does", "finds the depth, then fine-tunes 7 numbers (angle, two tilts, 3D shift, scale) to maximise a 3D score: intensity correlation (NCC) plus edge-direction agreement (NGF)"],
+  ["Does", "(a) holds the 2D spot and slides the 3D box up and down to find the depth; (b) Powell fine-tunes 7 numbers (angle, two tilts, x, y, depth, scale) to maximise 3D NCC plus NGF (edge-direction agreement)"],
   ["Out", "the full 4×4 transform"],
   ["Why", "NGF ignores contrast differences; adding it halved the disagreement between reconstructions"]]));
 add(...stepRow(8, "Check that the answer is stable", K + "stability.png", 2532, 844, 5.5, [
@@ -286,15 +287,8 @@ add(...stepRow(10, "Export and chain to the low-mag tomogram", FIG + "seam.png",
   ["Check", "membranes run continuously across the pasted edges"]]));
 
 // ---------------------------------------------------------------- 3. architecture
-add(panel("3. Overall architecture", "The whole pipeline on one page. Orange: decides where (2D). Blue: shared geometry. Grey: refines and checks (3D). Green: the label."));
-add(...fig(FIG + "pipeline.png", 2055, 1014, "The pipeline. Every box is one function or script in the repository; arrows show what feeds what.", 9.0));
-add(...table("Stages, code and cost.", ["Stage", "Code", "Runs on", "Time"],
-  [["Get the data (stream, stop early)", "scripts/fetch_zenodo.py", "laptop or CI", "7.3 of 72 GB read"],
-   ["Free fit (full angle search)", "scripts/run_alignment.py", "GitHub Actions CPU", "~2 h for 14"],
-   ["Shared geometry + joint fit (steps 1–9)", "scripts/run_joint_fit.py", "GitHub Actions CPU", "3–5 min per tomogram"],
-   ["Export, mosaic, low-mag frame (step 10)", "export_aligned.py, chain_to_low.py", "GitHub Actions CPU", "~15 min"],
-   ["Benchmark and null test", "make_benchmark.py, analyse_benchmark.py", "GitHub Actions CPU", "~30 min on 4 runners"]],
-  [0.36, 0.3, 0.18, 0.16]));
+add(panelNB("3. Overall architecture", "2D answers WHERE on the floor plan; 3D answers WHICH floor and the exact fit. Numbers match the steps in Section 2."));
+add(...fig(K + "architecture.png", 2720, 1190, "The pipeline. Orange: 2D search on top-down images (FFT). Blue: geometry shared by all 14 tomograms. Grey: 3D depth scan, refinement and checks. Green: the label. Every output is made from the one 3D transform.", 9.5));
 
 // ---------------------------------------------------------------- 4. methods
 add(panel("4. Methods and equations", "Each method in one line: what it computes and why it is there. 2D methods decide where; 3D methods decide exactly how and check it."));
@@ -303,7 +297,8 @@ add(...mathTable("2D channels and search.", [
   ["Resampling", [sub("s", "0"), r(" = "), frac(sub("v", "h"), sub("v", "m")), r(" = "), frac("11 Å", "40 Å"), r(" = 0.275,   σ = "), frac([frac("1", sub("s", "0")), r(" − 1")], "2")], [small("same pixel size in both images; the blur σ avoids aliasing")]],
   ["Slab projection", [r("P"), par("y, x"), r(" = "), sum("z=0", "50", [r("V"), par("z, y, x")])], [small("only the specimen slices; empty ice would dilute the match")]],
   ["Band-pass", [sub("f", "bp"), r(" = "), sub("G", sub("σ", "1")), r(" ∗ f − "), sub("G", sub("σ", "2")), r(" ∗ f")], [small("removes pixel noise and slow brightness gradients")]],
-  ["Intensity (masked NCC)", [r("NCC"), par("u"), r(" = "), frac(sum("p", "", [r("m"), par("p"), r(" "), r("t̃"), par("p"), r(" f"), par("u + p")]), [r("‖"), r("t̃"), r("‖ "), sqrt([sub("S", "2"), par("u"), r(" − "), frac(sup([sub("S", "1"), par("u")], "2"), "n")])])], [small("brightness-independent match score for every position u at once (FFT)")]],
+  ["Intensity (masked NCC)", [r("NCC"), par("u"), r(" = "), frac(sum("p", "", [r("m"), par("p"), r(" "), r("t̃"), par("p"), r(" f"), par("u + p")]), [r("‖"), r("t̃"), r("‖ "), sqrt([sub("S", "2"), par("u"), r(" − "), frac(sup([sub("S", "1"), par("u")], "2"), "n")])])], [small("brightness-independent match score; its sums S₁, S₂ are FFT correlations too")]],
+  ["FFT correlation", [sum("p", "", [r("t"), par("p"), r(" f"), par("u + p")]), r(" = "), sup("ℱ", "−1"), r("["), sup("ℱ[t]", "∗"), r(" · ℱ[f]"), r("]"), par("u")], [small("scores every shift u in one multiplication: N log N work instead of N², seconds per angle instead of hours")]],
   ["Membrane channel", [r("R"), par("p"), r(" = "), op("max", "σ", [r("max"), par([sub("λ", "1"), par("p"), r(", 0")])])], [small("largest Hessian eigenvalue: bright only on thin dark lines, i.e. membranes, the most distinctive structure")]],
   ["MIND channel", [r("MIND"), par("p, r"), r(" = "), sup("e", [r("−D"), par("p, r"), r(" / V"), par("p")])], [small("compares each pixel with its neighbours; describes local pattern, blind to contrast changes between magnifications")]],
   ["Fusion", [sub("Z", "k"), par("u"), r(" = "), frac([sub("S", "k"), par("u"), r(" − "), sub("μ", "k")], sub("σ", "k")), r(",   S"), par("u"), r(" = "), frac("1", "K"), sum("k", "", [sub("Z", "k"), par("u")])], [small("puts the channels on one scale and averages them; agreeing evidence adds up")]],
@@ -311,7 +306,7 @@ add(...mathTable("2D channels and search.", [
   ["Shared geometry", [sub("θ", "−i"), r(" = "), op("median", "j ∈ C, j ≠ i", [sub("θ", "j")])], [small("all 14 share rotation and scale; leave-one-out so a tomogram never sets its own prior")]],
   ["Occupied-area rule", [r("o"), par("u"), r(" = "), r("∏"), sub("", "a ∈ {y,x}"), r(" max"), par([r("0, 1 − "), frac([r("|"), sub("u", "a"), r(" − "), sub("o", "a"), r("|")], "w")]), r(" > 0.25 ⇒ excluded")], [small("the same area is not imaged twice at high mag (dose damage)")]],
 ]));
-add(new Paragraph({ heading: HeadingLevel.HEADING_2, pageBreakBefore: true, children: [new TextRun("4.2 3D: refining and checking the pose")] }));
+add(new Paragraph({ heading: HeadingLevel.HEADING_2, children: [new TextRun("4.2 3D: refining and checking the pose")] }));
 add(...mathTable("3D model, score and checks.", [
   ["Pose model", [sub("x", "m"), r(" = A "), sub("x", "h"), r(" + t,   A = "), sub("s", "0"), r(" ρ "), sub("R", "z"), par("θ"), r(" "), sub("R", "y"), par(sub("φ", "y")), r(" "), sub("R", "x"), par(sub("φ", "x"))], [small("7 numbers: angle, two tilts, 3D shift, scale correction ρ")]],
   ["3D NCC", [r("NCC = "), frac(sum("p", "", [r("v"), par("p"), r(" t"), par("p")]), sqrt([sum("p", "", sup("v", "2")), r(" "), sum("p", "", sup("t", "2"))]))], [small("do the two volumes have the same pattern of light and dark?")]],
@@ -325,7 +320,7 @@ add(...mathTable("3D model, score and checks.", [
 ]));
 
 // ---------------------------------------------------------------- 5. outputs
-add(panel("5. Outputs", "The three outputs the project asks for, as delivered."));
+add(panelNB("5. Outputs", "The three outputs the project asks for, as delivered."));
 add(new Paragraph({ heading: HeadingLevel.HEADING_2, children: [new TextRun("5.1 Automated registration: one transform per tomogram")] }));
 add(...table("Registrations produced (one command, no manual input).", ["Registration", "How many", "Result"],
   [["High → medium", "14", "12 placed (8 reliable, 4 uncertain); 2 candidates only; shared rotation 1.07°, scale ×1.035"],
@@ -347,7 +342,7 @@ add(new Paragraph({ heading: HeadingLevel.HEADING_2, children: [new TextRun("5.3
 add(P("Every tomogram gets a label and three numbers (NCC, margin, restart spread). Accuracy is measured two ways: by rerunning the whole pipeline on two independently processed reconstructions of the same data, and on synthetic tomograms where the right answer is known. Both are in Section 6."));
 
 // ---------------------------------------------------------------- 6. results
-add(panel("6. Benchmark and results"));
+add(panelNB("6. Benchmark and results"));
 const per = [["003", "reliable", "0.42", "17.9", "0.0", "3.5"], ["004", "reliable", "0.36", "18.8", "1.5", "0.7"], ["007", "reliable", "0.38", "7.4", "0.6", "3.2"],
   ["009", "reliable", "0.43", "16.9", "0.0", "3.8"], ["011", "reliable", "0.37", "17.4", "0.0", "1.7"], ["012", "reliable", "0.41", "18.8", "2.5", "1.1"],
   ["013", "reliable", "0.34", "16.1", "0.0", "1.6"], ["015", "reliable", "0.49", "11.4", "1.6", "1.4"],
