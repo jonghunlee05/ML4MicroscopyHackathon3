@@ -1,2 +1,136 @@
-# ML4MicroscopyHackathon3
-Initial Code for the Alignment challenge of the Machine Learning for Microscopy Hackathon 3
+# Multiscale registration for electron tomograms
+
+ML4Microscopy Hackathon 3, challenge 1.6 (Rosalind Franklin Institute). This branch adds an automated
+pipeline that places tomograms taken at higher magnification inside one taken at lower magnification.
+It works for 14 high-mag tomograms → 1 medium-mag tomogram, and for the medium-mag → low-mag tomogram.
+Every placement gets a reliability label and an accuracy estimate.
+
+![summary](results/final_summary_figure.png)
+
+## Results at a glance
+
+**High → medium (priority task).** 12 of 14 tomograms are placed: 8 *reliable* and 4 *uncertain*. The other 2
+are *unreliable*: they are reported as candidate positions only.
+
+- All tomograms share one rotation and scale relative to the medium-mag tomogram: 1.07° ± 0.17° and ×1.035 ± 0.003.
+- The reliable placements agree within **1–7 nm** when the whole pipeline is rerun on the raw and the
+  deconvolved reconstructions instead of IsoNet. The medium-mag voxel is 4 nm.
+- Pasting the placed tomograms into the medium-mag volume gives a seamless mosaic: membranes run continuously
+  across the edges (`results/joint_fused_isonet/aligned/mosaic_preview.png`).
+
+**Medium → low.** Rotation 2.1°, scale ×0.987, NCC 0.54, restart spread 0.3 nm. The high-mag positions
+chain through to the low-mag frame (panel C above).
+
+| tomogram | label | NCC | why |
+|---|---|---|---|
+| 003, 004, 009, 011, 012, 013 | reliable | 0.34–0.43 | clear winner, restarts agree to ≤0.1 nm |
+| 007, 015 | reliable | 0.38, 0.50 | clear winner, restarts agree to ≤3 nm |
+| 001, 002, 005, 010 | uncertain | 0.31–0.52 | position is clear, but restarts spread 5–59 nm |
+| 006, 008 | unreliable | 0.12, 0.25 | weak 3D match; candidate position only |
+
+## Method
+
+The matrix convention follows the starter code: a 4×4 scipy `affine_transform` *pull* matrix in (z, y, x) order,
+mapping a high-mag voxel to a low-mag voxel. `transforms.json` gives it in voxel and in physical (Å) units.
+
+1. **Search every position at once (2D).** The high-mag tomogram is resampled to the low-mag voxel size. The
+   low-mag volume is projected through the specimen slab. An FFT-based masked normalised cross-correlation
+   then scores every position for every in-plane angle, so there is no starting guess to get wrong.
+2. **Refine in 3D.** A depth sweep, then a 7-parameter refinement: in-plane angle, two tilts, 3D shift and scale.
+3. **Joint fit.** All high-mag tomograms come from the same session, so rotation and scale are shared. They are
+   estimated from the confident free fits, leaving each tomogram out of its own estimate, and then held near
+   that value, so each tomogram only needs a position search. This took the free fit from 9/14 to 12/14 placed.
+4. **Several kinds of evidence.** The position is chosen from the average of z-scored maps for intensity and
+   for membranes (a ridge filter). The 3D step only polishes it, within ±3 voxels. Margin = how many standard
+   deviations the winner stands above the best competitor elsewhere:
+
+   | evidence | mean margin (z) |
+   |---|---|
+   | intensity, whole volume | 8.7 |
+   | intensity, specimen slab | 12.0 |
+   | membrane, specimen slab | 15.4 |
+   | **fused (used)** | **17.7** |
+
+   Every evidence type finds the same position for all 12 placed tomograms. Fusion only makes the answer
+   stand out more clearly.
+
+   A learned evidence channel is being tested: a small Siamese CNN trained on our own reliable placements,
+   evaluated leave-one-out (`scripts/learned_channel.py`).
+5. **Global layout.** An area is not imaged twice at high magnification, so a candidate that overlaps an
+   already-placed tomogram by more than 25% is ruled out. On this dataset this changes nothing; it is a safeguard.
+
+**Reliability labels.**
+
+- *reliable*: all three of NCC ≥ 0.2, a clear margin over the runner-up position, and perturbed restarts
+  agreeing within 1 low-mag voxel.
+- *uncertain*: two of the three hold.
+- *unreliable*: fewer than two hold.
+
+**Accuracy without ground truth.** There are no fiducials, so accuracy is measured as self-consistency. The
+pipeline is rerun on three independent reconstructions of the same data (IsoNet, raw, deconvolved), and the
+worst corner of each placed box is compared between them. Restart spread gives a second, per-run measure.
+
+The organiser's SSIM score is computed too, but it is low everywhere (0.07–0.25) and once ranked a clearly
+wrong fit highest, so it is not used for decisions.
+
+## Outputs
+
+| path | content |
+|---|---|
+| `results/joint_fused_isonet/` | final high→medium fit: `results.json`, `summary.csv`, one overlay PNG per tomogram |
+| `results/joint_fused_isonet/aligned/transforms.json` | matrices (voxel zyx, Å zyx and xyz), labels, footprint boxes |
+| `results/joint_fused_{raw,deconv}/` | the same fit on the other reconstructions (accuracy check) |
+| `results/free_medium_to_low/` | medium→low fit |
+| `results/ablation/` | evidence-type comparison |
+| `results/final_summary_figure.png` | the figure above |
+| `docs/slides_outline.md`, `docs/literature_review.md` | presentation outline, related work |
+
+The aligned volumes (MRC, about 2 GB) are not in git. To rebuild them, run `export_aligned.py` (below). It writes:
+
+- each high-mag tomogram in the medium-mag frame;
+- the medium-mag volume on each high-mag grid;
+- a mosaic volume, plus a label map of which tomogram fills each voxel.
+
+## Reproduce
+
+```bash
+pip install -e .            # Python ≥3.10; CPU only
+# 1. data: streams the Zenodo archives and stops early (needs ~5 GB, not the 40–117 GB archives)
+python scripts/fetch_zenodo.py --sets medium_isonet high_isonet --out data
+LOW=$(ls data/medium_isonet/*.mrc)
+# 2. free fit (also gives the shared rotation/scale)
+python scripts/run_alignment.py --low "$LOW" --high "data/high_isonet/*.mrc" --out results/free
+# 3. joint fit with fused evidence (final result)
+python scripts/run_joint_fit.py --low "$LOW" --high data/high_isonet/*.mrc \
+    --free-results results/free/results.json --evidence fused --slab 0 50 --out results/joint_fused
+# 4. aligned volumes and mosaic
+python scripts/export_aligned.py --low "$LOW" --high "data/high_isonet/*.mrc" \
+    --results results/joint_fused/results.json --out results/joint_fused/aligned
+# medium → low
+python scripts/fetch_zenodo.py --sets low_isonet --out data --max-gb 40
+python scripts/run_alignment.py --low data/low_isonet/*.mrc --high "$LOW" --out results/medium_to_low
+```
+
+The joint fit takes about 3–5 minutes per tomogram on a GitHub Actions CPU runner. The GitHub Actions workflows in
+`.github/workflows/` run the same steps: `joint-fit.yml`, `joint-fit-robust.yml` (raw/deconv) and `low-medium.yml`.
+
+Tests: `pytest tests/`. They cover recovery of known transforms on synthetic data, the joint fit, the export
+line-up and the occupied-area exclusion.
+
+## Code
+
+- `src/hackathon_alignment/align.py`: search, refinement, joint fit, stability.
+- `channels.py`: evidence maps and fusion.
+- `learned.py`: Siamese CNN channel.
+- `export.py`: resampling and mosaic.
+- `report.py`: overlay figures.
+- `compare.py`, `utils.py`: starter code (scoring, IO).
+
+## Limits
+
+- 006 and 008 have candidate positions that the three reconstructions roughly agree on, and that fit the
+  layout. But their 3D match is weak, so they are not claimed.
+- Rigid and affine-scale only; no non-rigid distortion.
+- The accuracy figures are consistency between reconstructions, not distance to an independent ground truth.
+
+Data: Zenodo community vcc01 (CC-BY-4.0).

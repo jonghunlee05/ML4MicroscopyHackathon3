@@ -1,4 +1,7 @@
-# Multiscale Registration for Electron Tomograms — setup notes
+# Multiscale Registration for Electron Tomograms — working notes
+
+This is the running log, oldest first. For the finished method and results see `README.md`.
+Paths in the first sections (`scripts/stream_index.sh`, `colab/`, `data/`) are outside this repo, in its parent folder.
 
 ## Layout
 - `ML4MicroscopyHackathon3/` — clone of the RFI starter repo; venv at `.venv` (`pip install -e .`)
@@ -100,3 +103,54 @@ then aligns high_isonet → medium_isonet.
   (NCC ≥ 0.2, margin ≥ 0.03, restart median ≤ 1 vox) and reports free-vs-joint distance.
 - Notebook reads tomograms from the v5 output (falls back to Zenodo streaming), 4 CPU processes.
 - Regenerate notebook: `.venv/bin/python kaggle/jointfit/make_notebook.py`
+
+## Joint-fit results, intensity evidence (2026-12-15) → results/joint_isonet/
+- 8 reliable (003, 004, 007, 009, 011, 012, 013, 015), 4 uncertain (001, 002, 005, 010), 2 unreliable (006, 008).
+- Rescued vs free fit: 002 and 007, which had the wrong angle in the free fit.
+- Robustness (`joint_raw`, `joint_deconv`): reliable tomograms land within 1–7 nm of the IsoNet positions.
+
+## Multi-evidence design (agreed plan)
+- Evidence channels on a slab projection of the medium tomogram (z 0–50; the specimen sits in about z 0–40):
+  intensity, membrane (skimage `sato`, black ridges, sigmas 1/1.5/2), learned (Siamese CNN).
+- Fusion = mean of z-scored maps (`channels.fuse`). Position comes from the 2D fused map; 3D only polishes (±3 vox).
+- Global step: `--occupied-from` excludes candidates overlapping a placed footprint by >25%.
+- Fused-mode margin is in z units: `MIN_MARGIN_Z = 4.0`. **Chosen after seeing the data:** placed tomograms have
+  7.4–22.7, ts_008 has 2.1. Say this in the write-up.
+
+## 2D ablation → results/ablation/ablation_2d.csv
+Mean margin_z over the 12 placed tomograms: intensity_full 8.7, intensity_slab 12.0, membrane_slab 15.4,
+fused 17.7. Every channel finds the reference position for all 12. Slab alone helps; membrane helps more.
+
+## Fused-evidence joint fit (GitHub Actions, overnight 2026-12-15/16) → results/joint_fused_{isonet,raw,deconv}/
+- Same 8/4/2 split. Placed positions are within 12 nm of the intensity fit, except 005, which moved 56 nm.
+- The uncertain ones all fail on restart spread alone (5–59 nm; limit 1 voxel = 4 nm); margins are fine.
+- 006 → (y 961, x 145), 008 → (268, 133). The three reconstructions agree within 17–69 nm, and the two form a
+  left-hand column with 015 and 007, but their 3D NCC is weak (0.12 / 0.25), so they stay unreliable candidates.
+- Occupied-area exclusion doesn't change 006 or 008.
+
+## Medium → low (GitHub Actions `low-medium.yml`) → results/free_medium_to_low/
+- Low-mag ts_016: 982×1004×1004 at 140 Å. Free fit, all angles in 2° steps.
+- Result: angle 2.1°, scale 0.987, NCC 0.544, PSR 14.1, angle contrast 0.45, restart spread 0.02 vox (0.29 nm),
+  organiser SSIM 0.49. Overlay matches by eye.
+- High→low = `M_lm @ M_mh` (used in panel C of the summary figure).
+
+## Final outputs (2026-12-16)
+- `scripts/make_final_figure.py` → `results/final_summary_figure.png` (footprints, cross-reconstruction
+  agreement, three-magnification view).
+- Re-exported volumes from the fused fit → `results/joint_fused_isonet/aligned/` (2.2 GB MRC, local only;
+  `transforms.json` and `mosaic_preview.png` committed). In the mosaic, membranes run continuously across box edges.
+- `docs/slides_outline.md`.
+
+## Learned channel (Kaggle GPU, `kaggle/learned/`, notebook et-multiscale-learned)
+- `learned.py`: two small CNN encoders (8 ch, width 32, dilations 1/2/4/2), correlation over ±32 px offsets,
+  cross-entropy on the true offset, trained on our own reliable placements. Leave-one-out over the 12 placed
+  tomograms, then a final model scores 006 / 008.
+- The first attempt on a GitHub CPU runner hit the 340-min limit. Its log was empty because grep buffered the
+  piped output, so now logging is line-buffered and each fold writes `learned_channel.partial.csv`.
+- GPU budget: ≤3 h of the remaining ~4 h Kaggle quota; started ~10:57 on 2026-12-16. Results: TODO.
+
+## Compute notes / gotchas
+- GitHub `workflow_dispatch` needs the workflow on the default branch → we trigger by pushing `.github/*.trigger` files.
+- Zenodo data is cached between runs with `actions/cache` (`zenodo-isonet-v1`).
+- Kaggle: notebook outputs mounted as input are readable only if the folders are flat (gcsfuse depth issue).
+- Large pushes over HTTPS need `git config http.postBuffer 157286400`.
