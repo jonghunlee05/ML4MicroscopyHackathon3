@@ -474,6 +474,9 @@ def align_volumes_constrained(
     low_voxel_size_nm: float | None = None,
     seed: int = 0,
     verbose: bool = True,
+    evidence: str = "intensity",
+    slab: tuple[int, int] | None = None,
+    polish_shift: float = 3.0,
 ) -> AlignmentResult:
     """Register `high` into `low` with rotation and scale held near shared values.
 
@@ -482,6 +485,12 @@ def align_volumes_constrained(
     mostly a position search. Several candidate positions from the 2D search are refined
     in 3D; ``extra["candidate_margin"]`` is the NCC gap between the best and the runner-up
     (small margin = ambiguous position).
+
+    evidence="fused": the position is chosen from the 2D evidence instead (intensity +
+    membrane channels on the low-mag `slab` z range, fused as z-scores); 3D refinement then
+    only polishes it (in-plane shift limited to +-polish_shift voxels; depth, angles, scale
+    free within bounds). ``candidate_margin`` is then the z-score gap between the best and
+    the runner-up position (``extra["margin_units"] == "z"``).
     """
     log = print if verbose else (lambda *a, **k: None)
     scale = np.broadcast_to(np.asarray(scale_zyx, float), (3,)).copy()
@@ -496,12 +505,39 @@ def align_volumes_constrained(
     a0, ty, tx = prior["angle"], prior["tilt_y"], prior["tilt_x"]
     s0 = 100.0 * np.log(prior["rel_scale"])
     angles = a0 + np.arange(-angle_halfwidth, angle_halfwidth + 1e-9, angle_step)
-    cs = coarse_search_2d(low2d, tmpl2d, angles, flip_yx=flip[1:], n_peaks=n_candidates)
+    shift_yx = 10.0
+    if evidence == "fused":
+        from hackathon_alignment.channels import fuse, intensity, membrane, project
+
+        L = project(low, slab)
+        t2d = project(downsample(high, scale * prior["rel_scale"]))  # 2D template at the prior scale
+        ci = coarse_search_2d(intensity(L, highpass_sigma), intensity(t2d, highpass_sigma), angles, flip_yx=flip[1:])
+        cm = coarse_search_2d(membrane(L, highpass_sigma=highpass_sigma), membrane(t2d, highpass_sigma=highpass_sigma),
+                              angles, flip_yx=flip[1:])
+        fmap = fuse([ci["best_map"], cm["best_map"]])
+        r = ci["radius"]
+        z = np.where(np.isfinite(fmap), fmap, -np.inf)
+        ev = []
+        for _ in range(max(2, n_candidates)):
+            iy, ix = np.unravel_index(int(np.argmax(z)), z.shape)
+            if not np.isfinite(z[iy, ix]):
+                break
+            ev.append({"score": float(z[iy, ix]), "angle": a0, "center_yx": np.array([iy + r, ix + r], float)})
+            z[max(0, iy - r):iy + r + 1, max(0, ix - r):ix + r + 1] = -np.inf
+        ev_margin = ev[0]["score"] - ev[1]["score"] if len(ev) > 1 else float("nan")
+        cs = {"peaks": ev[:1], "psr": float("nan")}  # only the evidence winner goes to 3D
+        shift_yx, n_finalists = polish_shift, 1
+        log(f"fused evidence: best (y,x) {ev[0]['center_yx'].round(0)} z {ev[0]['score']:.1f}, "
+            f"runner-up {ev[1]['center_yx'].round(0) if len(ev) > 1 else None} margin {ev_margin:.1f}")
+    elif evidence == "intensity":
+        cs = coarse_search_2d(low2d, tmpl2d, angles, flip_yx=flip[1:], n_peaks=n_candidates)
+    else:
+        raise ValueError(f"unknown evidence {evidence!r}")
     log(f"constrained: prior angle {a0:.2f}, tilts ({ty:.2f}, {tx:.2f}), scale {prior['rel_scale']:.4f}; "
         f"{len(cs['peaks'])} candidate positions, PSR {cs['psr']:.1f}")
 
     bounds = [(a0 - angle_halfwidth, a0 + angle_halfwidth), (ty - tilt_halfwidth, ty + tilt_halfwidth),
-              (tx - tilt_halfwidth, tx + tilt_halfwidth), (-10, 10), (-10, 10), (-10, 10),
+              (tx - tilt_halfwidth, tx + tilt_halfwidth), (-10, 10), (-shift_yx, shift_yx), (-shift_yx, shift_yx),
               (s0 - scale_halfwidth_pct, s0 + scale_halfwidth_pct)]
     tm_levels = [standardize(bandpass(tmpl_raw, sm, highpass_sigma)) for sm in smoothing]
     half = int(np.ceil(np.hypot(*tmpl_raw.shape[1:]) / 2)) + 8
@@ -532,6 +568,8 @@ def align_volumes_constrained(
     finalists = sorted(cands[:n_finalists], key=lambda d: -d["fine"])
     best = finalists[0]
     margin = best["fine"] - finalists[1]["fine"] if len(finalists) > 1 else float("nan")
+    if evidence == "fused":
+        margin = ev_margin
 
     A, t = _At(best["x"], F, best["t0"])
     M = homogeneous(A, t + best["origin"] - A @ c) @ np.diag([*scale, 1.0])
@@ -556,6 +594,10 @@ def align_volumes_constrained(
         low_voxel_size_nm=low_voxel_size_nm,
         extra={
             "candidate_margin": float(margin),
+            "margin_units": "z" if evidence == "fused" else "ncc",
+            "evidence": evidence,
+            "evidence_candidates": ([{"center_yx": e["center_yx"].tolist(), "z": e["score"]} for e in ev]
+                                    if evidence == "fused" else None),
             "prior": {k: prior[k] for k in ("angle", "tilt_y", "tilt_x", "rel_scale")},
             "candidates": [{"center_yx": d["coarse"]["center_yx"].tolist(), "coarse": d["coarse"]["score"],
                             "ncc_3d": d["score"], "ncc_fine": d.get("fine")} for d in cands],

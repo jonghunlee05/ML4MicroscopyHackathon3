@@ -37,7 +37,9 @@ from hackathon_alignment.utils import get_mrc_stack
 
 # Reliability rule (thresholds stated up front, applied identically to every tomogram)
 MIN_NCC = 0.2  # final 3D NCC on the bandpassed low-mag grid
-MIN_MARGIN = 0.03  # NCC gap to the runner-up candidate position
+MIN_MARGIN = 0.03  # NCC gap to the runner-up candidate position (evidence "intensity")
+MIN_MARGIN_Z = 4.0  # z-score gap to the runner-up position (evidence "fused"); the 12 placed
+#                     tomograms of the IsoNet joint fit have 7.4-22.7, ts_008 has 2.1
 MAX_STABILITY_VOX = 1.0  # median restart disagreement, low-mag voxels
 
 
@@ -52,7 +54,8 @@ def same_tomogram(name: str, results: dict) -> str | None:
 
 
 def label(d: dict) -> str:
-    ok = [d["ncc"] >= MIN_NCC, d["candidate_margin"] >= MIN_MARGIN,
+    min_margin = MIN_MARGIN_Z if d["extra"].get("margin_units") == "z" else MIN_MARGIN
+    ok = [d["ncc"] >= MIN_NCC, d["candidate_margin"] >= min_margin,
           d["stability_median_vox"] <= MAX_STABILITY_VOX]
     return "reliable" if all(ok) else ("uncertain" if sum(ok) >= 2 else "unreliable")
 
@@ -66,6 +69,9 @@ def main() -> None:
     p.add_argument("--restarts", type=int, default=4)
     p.add_argument("--candidates", type=int, default=6)
     p.add_argument("--no-plots", action="store_true")
+    p.add_argument("--evidence", choices=["intensity", "fused"], default="intensity",
+                   help="choose the position by 3D NCC of candidates (intensity) or by fused 2D evidence")
+    p.add_argument("--slab", type=int, nargs=2, default=None, help="low-mag z range for the 2D evidence")
     p.add_argument("--reference", help="results.json of another run (e.g. the IsoNet joint fit) to compare positions with")
     args = p.parse_args()
 
@@ -94,7 +100,8 @@ def main() -> None:
         high = np.asarray(get_mrc_stack(hp), np.float32)
         res = align_volumes_constrained(low, high, voxel_size_zyx(hp) / v_low, prior,
                                         n_candidates=args.candidates, n_restarts=args.restarts,
-                                        low_voxel_size_nm=nm)
+                                        low_voxel_size_nm=nm, evidence=args.evidence,
+                                        slab=tuple(args.slab) if args.slab else None)
         d = res.to_dict()
         d["candidate_margin"] = d["extra"]["candidate_margin"]
         d["high_path"], d["low_path"], d["seconds"] = hp, args.low, round(time.time() - t0, 1)
