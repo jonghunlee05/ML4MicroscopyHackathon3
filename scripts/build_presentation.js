@@ -241,7 +241,7 @@ async function icon(name, color) {
   await iconRow(s, "MdCloudDownload", "Streaming data", "Zenodo archives read on the fly and stopped early: 7.3 GB of 72 GB.", 0.5, 1.3, 8.3);
   await iconRow(s, "MdMemory", "CPU for everything but the CNN", "GitHub Actions and Kaggle; joint fit ~3–5 min per tomogram. CNN: 63 GPU minutes.", 0.5, 2.2, 8.3);
   await iconRow(s, "MdCode", "One command per step", "Free fit, joint fit, export, medium → low; 14 unit tests (see README).", 0.5, 3.1, 8.3);
-  await iconRow(s, "MdVerified", "Clean-copy check passed", "Fresh clone + new environment: 9/9 tests pass; ts_003 reproduced to 0.000 nm.", 0.5, 4.0, 8.3);
+  await iconRow(s, "MdVerified", "Clean-copy check passed", "Fresh clone on GitHub, README install: 14/14 tests pass; ts_003 and ts_012 reproduced to 0.000 nm.", 0.5, 4.0, 8.3);
 
   await pres.writeFile({ fileName: OUT });
   await applyTheme(OUT, THEME);

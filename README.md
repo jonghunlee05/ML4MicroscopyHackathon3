@@ -229,9 +229,9 @@ python scripts/analyse_benchmark.py --runs results/benchmark/run --out results/b
 The joint fit takes about 3–5 minutes per tomogram on a GitHub Actions CPU runner. The GitHub Actions workflows in
 `.github/workflows/` run the same steps: `joint-fit.yml`, `joint-fit-robust.yml` (raw/deconv), `joint-fit-mind.yml` (MIND ± NGF on all three
 reconstructions), `low-medium.yml`, `benchmark.yml` (benchmark, null test, low-frame export) and
-`joint-fit-v2.yml` (wedge / multistart comparison).
+`joint-fit-v2.yml` (wedge / multistart comparison) and `clean-copy.yml` (fresh install, tests, README joint fit vs committed results).
 
-Tests: `pytest tests/` (about 80 s; checked on a fresh clone with Python 3.13). They cover recovery of known transforms on synthetic data, the joint fit, the export
+Tests: `pytest tests/` (about 80 s; checked on a fresh clone with Python 3.13 by `.github/workflows/clean-copy.yml`, which also reruns the README joint fit on ts_003 and ts_012 and matches the committed placements to 0.000 nm). They cover recovery of known transforms on synthetic data, the joint fit, the export
 line-up, the occupied-area exclusion, MIND, NGF, the wedge mask and the multistart options (14 tests).
 
 ## Code
