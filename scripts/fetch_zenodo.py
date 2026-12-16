@@ -22,7 +22,9 @@ from concurrent.futures import ThreadPoolExecutor
 
 MEDIUM = ("24981332", "20261103_VC001_TS_IsonetProcessed_NJ_G04_L15_MediumMag.tar.zst")
 HIGH = ("24986409", "20261103_VC001_TS_IsonetProcessed_NJ_G04_L15_HighMag.tar.zst")
+LOW = ("24980867", "20261103_VC001_TS_IsonetProcessed_NJ_G04_L15_LowMag.tar.zst")
 SETS = {  # name: (archive, member-name pattern, expected count)
+    "low_isonet": (LOW, r"corrected_tomos/.*_iter30\.mrc$", 1),
     "medium_isonet": (MEDIUM, r"corrected_tomos/.*_iter30\.mrc$", 1),
     "medium_deconv": (MEDIUM, r"/deconv/.*_40__00Apx\.mrc$", 1),
     "high_isonet": (HIGH, r"^HighMag/warp_tiltseries/reconstruction/corrected_tomos/.*_iter30\.mrc$", 14),
@@ -31,16 +33,22 @@ SETS = {  # name: (archive, member-name pattern, expected count)
 }
 
 
-def fetch(archive: tuple[str, str], wants: dict[str, tuple[str, int]], out: str) -> dict[str, int]:
+def fetch(archive: tuple[str, str], wants: dict[str, tuple[str, int]], out: str, max_gb: float = 0.0) -> dict[str, int]:
     rec, fname = archive
     url = f"https://zenodo.org/records/{rec}/files/{fname}?download=1"
     proc = subprocess.Popen(f'curl -fsSL --retry 5 -A curl/8 "{url}" | zstd -dc', shell=True,
                             stdout=subprocess.PIPE, start_new_session=True)
-    got, t0, seen = {k: 0 for k in wants}, time.time(), 0
+    got, t0, seen, shown = {k: 0 for k in wants}, time.time(), 0, 0
     try:
         with tarfile.open(fileobj=proc.stdout, mode="r|") as tf:
             for m in tf:
                 seen += m.size
+                if m.isfile() and m.name.endswith(".mrc") and shown < 40:  # for diagnosis
+                    print(f"  seen {m.name}  ({m.size / 1e6:.0f} MB)", flush=True)
+                    shown += 1
+                if max_gb and seen > max_gb * 1e9:
+                    print(f"[{fname[:40]}] stopping: read limit of {max_gb} GB reached", flush=True)
+                    break
                 if m.isfile():
                     for k, (rx, n) in wants.items():
                         if got[k] < n and re.search(rx, m.name):
@@ -65,6 +73,7 @@ def main() -> None:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--sets", nargs="+", required=True, choices=sorted(SETS))
     p.add_argument("--out", default="data")
+    p.add_argument("--max-gb", type=float, default=0.0, help="stop reading an archive after this many GB (0 = no limit)")
     args = p.parse_args()
 
     by_archive: dict[tuple[str, str], dict[str, tuple[str, int]]] = {}
@@ -72,7 +81,7 @@ def main() -> None:
         archive, rx, n = SETS[s]
         by_archive.setdefault(archive, {})[s] = (rx, n)
     with ThreadPoolExecutor(len(by_archive)) as ex:
-        results = list(ex.map(lambda a: fetch(a, by_archive[a], args.out), by_archive))
+        results = list(ex.map(lambda a: fetch(a, by_archive[a], args.out, args.max_gb), by_archive))
     got = {k: v for r in results for k, v in r.items()}
     print("fetched:", got)
     missing = {s: (got.get(s, 0), SETS[s][2]) for s in args.sets if got.get(s, 0) != SETS[s][2]}
