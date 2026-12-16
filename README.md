@@ -17,16 +17,20 @@ are *unreliable*: they are reported as candidate positions only.
   pipeline is rerun on the raw and the deconvolved reconstructions instead of IsoNet.
 - The final pipeline adds MIND (a local-structure descriptor) to the 2D search and NGF (gradient-direction
   agreement) to the 3D objective. NGF roughly halved the disagreement between reconstructions (table below).
+- **Ground-truth benchmark:** on 24 synthetic high-mag tomograms with a known pose, 23 are placed within one
+  voxel. All 22 labelled *reliable* are within 2.4 nm of the truth (median 0.8 nm). On 28 tomograms that cannot
+  match (real ones mirrored or rotated), the pipeline labels all 28 *unreliable* (details below).
 - Pasting the placed tomograms into the medium-mag volume gives a seamless mosaic: membranes run continuously
   across the edges (`results/joint_mind_ngf_isonet/aligned/mosaic_preview.png`).
 
-**Medium → low.** Rotation 2.1°, scale ×0.987, NCC 0.54, restart spread 0.3 nm. The high-mag positions
-chain through to the low-mag frame (panel C above).
+**Medium → low.** Rotation 2.1°, scale ×0.987, NCC 0.54, restart spread 0.3 nm. The medium tomogram and all
+14 high-mag tomograms (chained, M_h→l = M_m→l · M_h→m) are exported into the low-mag frame
+(`results/low_frame/`, preview below).
 
 | tomogram | label | NCC | why |
 |---|---|---|---|
 | 003, 004, 007, 009, 011, 012, 013, 015 | reliable | 0.34–0.49 | clear winner, restarts agree to ≤2.5 nm |
-| 001, 002, 005, 010 | uncertain | 0.31–0.51 | position is clear, but restarts spread 8–16 nm |
+| 001, 002, 005, 010 | uncertain | 0.31–0.51 | in-plane position is clear, but restarts spread 8–16 nm; for 005 and 010 the depth is ambiguous (two solutions ~15 voxels apart) |
 | 006, 008 | unreliable | 0.12, 0.25 | weak 3D match; candidate position only |
 
 ## Method
@@ -94,6 +98,52 @@ mapping a high-mag voxel to a low-mag voxel. `transforms.json` gives it in voxel
 pipeline is rerun on three independent reconstructions of the same data (IsoNet, raw, deconvolved), and the
 worst corner of each placed box is compared between them. Restart spread gives a second, per-run measure.
 
+**Ground-truth benchmark and null test** (`scripts/make_benchmark.py`, `.github/workflows/benchmark.yml`).
+To measure true error, synthetic high-mag tomograms are cut from the *deconvolved* medium tomogram at known
+poses and aligned against the *IsoNet* one with the final pipeline. Each one is built like this:
+
+- position, depth, rotation, tilt and scale are drawn from the real shared geometry;
+- sub-40 Å detail is added, with the share of fine-scale variance measured on a real high-mag tomogram (72%);
+- a ±60° missing wedge is applied;
+- independent noise is added at 1 and 3 medium voxels. Its level is set per tomogram so that the NCC at the
+  true pose is 0.45, 0.35 or 0.25 (8 each); the real placements have 0.34–0.49.
+
+The null set is every real tomogram mirrored in x, and rotated by 90° (the fit neither mirrors nor searches
+that far in angle), so none of them can match.
+
+| test | result |
+|---|---|
+| synthetic, within 1 voxel (4 nm) of the truth | 23 / 24 (true-pose NCC 0.45: 8/8; 0.35: 8/8; 0.25: 7/8) |
+| synthetic labelled *reliable* (22) | true error median 0.8 nm, max 2.4 nm, all within 1 voxel |
+| the one miss (NCC 0.25 level) | labelled *unreliable* (fitted NCC 0.05) |
+| null set (28) | all *unreliable*; margin median 0.2 z, max 1.4 z (threshold 4 z); NCC ≤ 0.17 |
+
+So the 4 z threshold, chosen after seeing the data, sits well above anything a non-matching tomogram reached.
+The real ts_006 (5.9 z) and ts_008 (2.8 z) both beat every null margin. Their 2D candidates are therefore
+probably real, and it is the 3D match that is too weak to claim them. The synthetic tomograms are easier than
+the real ones: apart from the one failure, none shows the 8–16 nm restart spread of the 4 real uncertain tomograms.
+![benchmark](docs/figures/benchmark.png)
+
+**Tested, not adopted: wedge-aware scoring and a multistart optimiser.**
+
+- *Wedge-aware scoring* (`--wedge-tilt 55`) compares the volumes only on the Fourier region both tilt series
+  measured. The tilt axis is y, and the power falls off past about 50–60° at both magnifications.
+- *Multistart* (`--optimizer multistart`) uses 6 Powell starts per candidate, and its stability restarts
+  run the same coarse-to-fine schedule as the fit.
+
+| variant | labels (rel/unc/unrel) | worst cross-reconstruction, reliable | synthetic within 4 nm | min / tomogram |
+|---|---|---|---|---|
+| **current (MIND + NGF)** | 8 / 4 / 2 | **3.8 nm** | 23 / 24 | 3.7 |
+| + wedge | 9 / 3 / 2 | 92 nm | 23 / 24 | 6.3 |
+| + multistart | 9 / 4 / 1 | 88 nm | 23 / 24 | 10.6 |
+| + both | 10 / 2 / 2 | 89 nm | 23 / 24 | 15.0 |
+
+Both make the restarts agree, so more tomograms pass as *reliable*. But for ts_005 and ts_010 the
+reconstructions then disagree by 55–90 nm. In every variant and reconstruction the in-plane position agrees
+within a voxel; what flips is the depth, between two solutions about 15 medium voxels apart. That ambiguity
+is real, and the current label of *uncertain* reports it honestly, so the defaults stay as they are.
+Details: `results/variants/`, `scripts/compare_variants.py`.
+
 The organiser's SSIM score is computed too, but it is low everywhere (0.07–0.25) and once ranked a clearly
 wrong fit highest, so it is not used for decisions.
 
@@ -106,6 +156,9 @@ wrong fit highest, so it is not used for decisions.
 | `results/joint_mind_ngf_{raw,deconv}/` | the same fit on the other reconstructions (accuracy check) |
 | `results/joint_mind_*`, `results/joint_fused_*` | MIND without NGF, and the earlier NCC-only fit (for comparison) |
 | `results/free_medium_to_low/` | medium→low fit |
+| `results/low_frame/` | medium and high-mag tomograms in the low-mag frame: `transforms_low_frame.json` (voxel and Å, full frame and crop), `mosaic_preview.png`; MRC volumes not in git |
+| `results/benchmark/` | ground-truth benchmark and null test: `benchmark_summary.csv`, `benchmark_report.json`, per-shard fits |
+| `results/variants/`, `results/v2_*` | wedge-aware / multistart comparison |
 | `results/ablation/` | evidence-type comparison |
 | `results/learned/` | learned-channel results, log and trained model (250 KB) |
 | `results/final_summary_figure.png` | the figure above |
@@ -116,6 +169,10 @@ The aligned volumes (MRC, about 2 GB) are not in git. To rebuild them, run `expo
 - each high-mag tomogram in the medium-mag frame;
 - the medium-mag volume on each high-mag grid;
 - a mosaic volume, plus a label map of which tomogram fills each voxel.
+
+![low frame](results/low_frame/mosaic_preview.png)
+*All three magnifications in the low-mag frame: the medium tomogram (blue) and the 12 placed high-mag tomograms
+(green: reliable, amber: uncertain), sampled along the tilted specimen plane.*
 
 ## Starter-code setup (from the organisers)
 
@@ -159,14 +216,23 @@ python scripts/export_aligned.py --low "$LOW" --high "data/high_isonet/*.mrc" \
 # medium → low
 python scripts/fetch_zenodo.py --sets low_isonet --out data --max-gb 40
 python scripts/run_alignment.py --low data/low_isonet/*.mrc --high "$LOW" --out results/medium_to_low
+python scripts/chain_to_low.py --low data/low_isonet/*.mrc --medium "$LOW" --high "data/high_isonet/*.mrc" \
+    --m2l results/medium_to_low/results.json --h2m results/joint_mind_ngf/results.json --out results/low_frame
+# ground-truth benchmark (needs the deconvolved medium tomogram: --sets medium_deconv)
+python scripts/make_benchmark.py --source data/medium_deconv/*.mrc --target "$LOW" \
+    --high-real "data/high_isonet/*.mrc" --free-results results/free/results.json --out bench
+python scripts/run_joint_fit.py --low "$LOW" --high bench/tomograms/*.mrc --free-results results/free/results.json \
+    --reference bench/truth_shard0.json --evidence fused --slab 0 50 --out results/benchmark/run
+python scripts/analyse_benchmark.py --runs results/benchmark/run --out results/benchmark
 ```
 
 The joint fit takes about 3–5 minutes per tomogram on a GitHub Actions CPU runner. The GitHub Actions workflows in
 `.github/workflows/` run the same steps: `joint-fit.yml`, `joint-fit-robust.yml` (raw/deconv), `joint-fit-mind.yml` (MIND ± NGF on all three
-reconstructions) and `low-medium.yml`.
+reconstructions), `low-medium.yml`, `benchmark.yml` (benchmark, null test, low-frame export) and
+`joint-fit-v2.yml` (wedge / multistart comparison).
 
 Tests: `pytest tests/` (about 80 s; checked on a fresh clone with Python 3.13). They cover recovery of known transforms on synthetic data, the joint fit, the export
-line-up and the occupied-area exclusion.
+line-up, the occupied-area exclusion, MIND, NGF, the wedge mask and the multistart options (14 tests).
 
 ## Code
 
@@ -174,15 +240,19 @@ line-up and the occupied-area exclusion.
 - `channels.py`: evidence maps (intensity, membrane, MIND) and fusion.
 - `learned.py`: Siamese CNN channel.
 - `export.py`: resampling and mosaic.
+- `scripts/make_benchmark.py`, `analyse_benchmark.py`: ground-truth benchmark and null test.
+- `scripts/chain_to_low.py`: export into the low-mag frame.
 - `report.py`: overlay figures.
 - `compare.py`, `utils.py`: starter code (scoring, IO).
 
 ## Limits
 
 - 006 and 008 have candidate positions that the three reconstructions roughly agree on, and that fit the
-  layout. The learned channel independently picks the same positions, but only by about 1 z, and their 3D
-  match is weak, so they are not claimed.
+  layout. Their margins (5.9 and 2.8 z) beat all 28 null tomograms (max 1.4 z), and the learned channel picks
+  the same positions, but their 3D match is weak, so they are not claimed.
+- ts_005 and ts_010 have two plausible depths about 15 medium voxels apart; the in-plane position is solid.
 - Rigid and affine-scale only; no non-rigid distortion.
-- The accuracy figures are consistency between reconstructions, not distance to an independent ground truth.
+- The cross-reconstruction figures are consistency, not distance to ground truth. The benchmark supplies true
+  error, but on synthetic tomograms derived from the medium volume, which are easier than real high-mag data.
 
 Data: Zenodo community vcc01 (CC-BY-4.0).

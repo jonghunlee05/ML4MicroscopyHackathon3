@@ -96,7 +96,7 @@ const add = (...x) => body.push(...x.flat());
 add(
   new Paragraph({ heading: HeadingLevel.TITLE, children: [new TextRun("Multiscale Registration of Electron Tomograms")] }),
   P([i("Technical write-up · ML4Microscopy Hackathon 3, challenge 1.6 (Rosalind Franklin Institute) · status as of 16 December 2026")]),
-  P([b("In one paragraph. "), "We built an automated pipeline that places each of 14 high-magnification cryo-electron tomograms inside one medium-magnification tomogram of the same cells, and the medium-magnification tomogram inside the low-magnification overview. 12 of 14 high-mag tomograms are placed (8 reliable, 4 uncertain); 2 remain unconfirmed candidates. Every placement carries a reliability label, and the reliable placements reproduce to within 0.7–3.8 nm, under one 4 nm medium-mag voxel, when the whole pipeline is rerun on independently processed reconstructions. The final version adds two structure-only evidence terms: MIND in the 2D search and normalised gradient fields (NGF) in the 3D objective; NGF roughly halved the disagreement between reconstructions."]),
+  P([b("In one paragraph. "), "We built an automated pipeline that places each of 14 high-magnification cryo-electron tomograms inside one medium-magnification tomogram of the same cells, and the medium-magnification tomogram inside the low-magnification overview. 12 of 14 high-mag tomograms are placed (8 reliable, 4 uncertain); 2 remain unconfirmed candidates. Every placement carries a reliability label, and the reliable placements reproduce to within 0.7–3.8 nm, under one 4 nm medium-mag voxel, when the whole pipeline is rerun on independently processed reconstructions. The final version adds two structure-only evidence terms: MIND in the 2D search and normalised gradient fields (NGF) in the 3D objective; NGF roughly halved the disagreement between reconstructions. On a ground-truth benchmark of 24 synthetic tomograms at known poses, all 22 labelled reliable lie within 2.4 nm of the truth, and 28 tomograms that cannot match are all labelled unreliable."]),
   new TableOfContents("Contents", { hyperlink: true, headingStyleRange: "1-2" }),
 );
 
@@ -148,8 +148,8 @@ add(table("Assessment evidence.", ["Evidence", "Question it answers", "How"],
    ["Visual checks", "Does it look right to a person?", "Per-tomogram overlays; mosaic with high-mag tomograms pasted in, checked for continuous membranes across seams."],
    ["Leave-one-out", "Are learned quantities free of circularity?", "Shared geometry and the learned CNN are estimated without the tomogram being evaluated."]],
   [0.2, 0.3, 0.5]));
-add(P([b("Organiser metric. "), "The starter code scores alignments with SSIM (Eq. 32). We compute it for every result but do not use it for decisions: for high ↔ medium it is low everywhere (0.07–0.25), and in the first free fit it ranked a clearly wrong placement highest."]));
-add(P([b("Limit. "), "Consistency across reconstructions measures precision. A systematic error shared by all three reconstructions (for example a common distortion) would not show up; only independent fiducials could reveal it."]));
+add(P([b("Organiser metric. "), "The starter code scores alignments with SSIM (Eq. 33). We compute it for every result but do not use it for decisions: for high ↔ medium it is low everywhere (0.07–0.25), and in the first free fit it ranked a clearly wrong placement highest."]));
+add(P([b("Limit. "), "Consistency across reconstructions measures precision. A systematic error shared by all three reconstructions (for example a common distortion) would not show up; only independent fiducials could reveal it. The ground-truth benchmark (Sections 4.14 and 7.6) measures true error on synthetic tomograms instead."]));
 
 // 4 ---------------------------------------------------------------------------------
 add(H1("4. Methods"));
@@ -250,6 +250,17 @@ add(bullet("4×4 matrices in voxel units and in Å, in both zyx and xyz order, w
 add(bullet("Each high-mag tomogram resampled into the medium frame, and the medium volume resampled onto each high-mag grid (MRC)."));
 add(bullet("A mosaic volume with all reliable and uncertain tomograms pasted in, and a label volume recording which tomogram fills each voxel."));
 add(bullet("Per-tomogram overlay figures and a summary figure."));
+add(bullet("The medium tomogram and all 14 high-mag tomograms in the low-mag frame (chained transforms, Eq. 24), on a crop of the low volume, with a three-level mosaic (results/low_frame)."));
+
+add(H2("4.14 Ground-truth benchmark and null test"));
+add(P("The real data have no ground truth, so two test sets with a known answer were made (make_benchmark.py) and run through the final pipeline unchanged."));
+add(P([b("Synthetic tomograms. "), "Each one is the deconvolved medium tomogram sampled on the 11 Å high-mag grid at a known pose. The pose is drawn from the shared geometry and its spread, at a random position and at a depth within the range of the real placements. To resemble real high-mag data:"]));
+add(bullet("Fine detail is added. On a real high-mag tomogram, 28% of the variance lies at scales the medium grid can see, so the synthetic volume keeps that split."));
+add(bullet("Independent noise is added at 1 and 3 medium voxels. This is the noise that the two volumes would not share."));
+add(bullet("A ±60° missing wedge about y is applied."));
+add(P("The noise level is bisected per tomogram so that the NCC at the true pose equals a target of 0.45, 0.35 or 0.25 (8 tomograms each), which brackets the real placements (0.34–0.49). The first attempt used a fixed noise level and gave true-pose NCCs of 0.78–0.90, far easier than the real data, which is why the level is calibrated. The fit aligns against the IsoNet medium tomogram, so the source and the target do not share their noise exactly. The true error is the corner distance between the fitted and the true transform:"));
+add(eq([sub("e", "true"), r(" = d"), par([sub("M", "fit"), r(", "), sub("M", "true")])]));
+add(P([b("Null set. "), "Every real high-mag tomogram is mirrored in x, and also rotated by 90° in-plane. The fit neither mirrors nor searches more than ±3° from the shared angle, so these 28 tomograms cannot match anywhere. Their margins show how large Δ gets by chance."]));
 
 // 5 ---------------------------------------------------------------------------------
 add(H1("5. Pipeline figures"));
@@ -274,10 +285,13 @@ add(table("Status of each component.", ["Component", "Status", "Notes"],
    ["Summary figure, README, overview deck", "Done", "In the repository"],
    ["Learned channel (4.8)", "Done", "Finds all 12 positions held out; no gain in fusion, so not used"],
    ["Clean-copy check", "Done", "Fresh clone, new environment: 9/9 tests pass; ts_003 reproduced to 0.000 nm"],
+   ["Ground-truth benchmark and null test (4.14)", "Done", "22/22 reliable within 2.4 nm of the truth; 28/28 null tomograms unreliable"],
+   ["Low-mag frame export (4.13)", "Done", "Medium and 14 high-mag tomograms in the low frame, mosaic"],
+   ["Wedge-aware scoring, multistart (7.7)", "Tested", "Not adopted: they hide a real depth ambiguity"],
    ["ts_006, ts_008", "Open", "Candidate positions only; weak 3D match"],
    ["Presentation slides", "Done", "11 slides plus 3 backups"]],
   [0.36, 0.13, 0.51],
-  [GREEN, GREEN, GREEN, GREEN, GREEN, GREEN, GREEN, GREEN, GREEN, GREEN, GREEN, GREEN, RED, GREEN]));
+  [GREEN, GREEN, GREEN, GREEN, GREEN, GREEN, GREEN, GREEN, GREEN, GREEN, GREEN, GREEN, GREEN, GREEN, AMBER, RED, GREEN]));
 add(P([b("Compute. "), "Everything except the learned channel runs on CPU, on GitHub Actions runners and Kaggle notebooks; the joint fit takes about 3–5 minutes per tomogram. GPU was used only for the learned channel: 63 minutes on a Kaggle GPU, against a budget of 3 hours."]));
 
 // 7 ---------------------------------------------------------------------------------
@@ -306,7 +320,7 @@ const per = [
   ["010", "uncertain", "0.37", "17.4", "16.1", "26.9"], ["006", "unreliable", "0.12", "5.9", "12.0", "58.7"], ["008", "unreliable", "0.25", "2.8", "29.8", "9.6"]];
 add(table("Per-tomogram results. Cross-reconstruction is the worst corner distance (Eq. 14) between the IsoNet result and the raw or deconvolved re-run.", ["Tomogram", "Label", "3D NCC", "Margin Δ (z)", "Restart spread (nm)", "Cross-reconstruction (nm)"],
   per, [0.13, 0.15, 0.13, 0.16, 0.2, 0.23], per.map((x) => (x[1] === "reliable" ? GREEN : x[1] === "uncertain" ? AMBER : RED))));
-add(P([b("Reading the table. "), "Reliable placements reproduce to 0.7–3.8 nm across reconstructions, all under one medium-mag voxel. Uncertain ones are clear on margin and NCC but fail the restart-stability test (8–16 nm). Their cross-reconstruction differences are larger as a group (1.6–27 nm), though ts_005 now agrees to 1.6 nm, so the label tracks real error at group level rather than for every tomogram. ts_006 and ts_008 have weak 3D matches (NCC 0.12 and 0.25); their candidate positions are not claimed."]));
+add(P([b("Reading the table. "), "Reliable placements reproduce to 0.7–3.8 nm across reconstructions, all under one medium-mag voxel. Uncertain ones are clear on margin and NCC but fail the restart-stability test (8–16 nm). Their cross-reconstruction differences are larger as a group (1.6–27 nm), though ts_005 now agrees to 1.6 nm, so the label tracks real error at group level rather than for every tomogram. ts_006 and ts_008 have weak 3D matches (NCC 0.12 and 0.25); their candidate positions are not claimed. For ts_005 and ts_010 the in-plane position is the same in every reconstruction; what differs is the depth (Section 7.7)."]));
 add(table("Effect of NGF on agreement between reconstructions: worst cross-reconstruction corner distance (nm), median and maximum per label group. Labels on IsoNet are 8 / 4 / 2 in both versions.", ["Group", "NCC only: median", "NCC only: max", "NCC + NGF: median", "NCC + NGF: max"],
   [["Reliable (8)", "3.3", "6.9", "1.6", "3.8"], ["Uncertain (4)", "37.4", "60.8", "8.9", "26.9"], ["Unreliable (2)", "51.5", "69.2", "34.2", "58.7"]],
   [0.24, 0.19, 0.19, 0.19, 0.19], [GREEN, AMBER, RED]));
@@ -325,6 +339,21 @@ add(P([b("Reading the table. "), "The learned channel always finds the right pos
 add(H2("7.5 Medium → low"));
 add(table("Medium-mag tomogram placed in the low-mag tomogram.", ["Rotation", "Relative scale", "3D NCC", "PSR", "Angle contrast", "Restart spread", "Organiser SSIM"],
   [["2.1°", "0.987", "0.544", "14.1", "0.45", "0.02 voxels (0.29 nm)", "0.49"]], [0.12, 0.14, 0.11, 0.09, 0.15, 0.24, 0.15]));
+add(fig(REPO + "results/low_frame/mosaic_preview.png", 1815, 649, "All three magnifications in the low-mag frame, sampled along the specimen plane (the medium tomogram sits about 3° tilted in the low frame). Left: low mag alone. Middle: medium pasted in, high mag on top. Right: footprints: medium (blue), reliable (green) and uncertain (amber) high mag."));
+
+add(H2("7.6 Ground-truth benchmark and null test"));
+add(table("Synthetic tomograms with a known pose, by difficulty (true-pose NCC), final pipeline.", ["True-pose NCC", "Within 4 nm", "Median true error (nm)", "Labels (rel / unc / unrel)"],
+  [["0.45", "8 / 8", "0.68", "8 / 0 / 0"], ["0.35", "8 / 8", "0.85", "8 / 0 / 0"], ["0.25", "7 / 8", "1.29", "6 / 1 / 1"], [[b("All")], [b("23 / 24")], [b("0.83")], [b("22 / 1 / 1")]]],
+  [0.22, 0.2, 0.28, 0.3]));
+add(P([b("Reading the table. "), "All 22 tomograms labelled reliable are within 2.4 nm of the truth (median 0.8 nm). The uncertain one is at 2.3 nm, with a margin of 3.9 z, just under the threshold. The only miss (262 nm) is the one labelled unreliable; its fitted NCC is 0.05. In the null set all 28 are labelled unreliable. Their margins have a median of 0.2 z and a maximum of 1.4 z, against the threshold of 4 z, and their NCC is at most 0.17. So the threshold, which was chosen after seeing the data, sits well above anything a non-matching tomogram reached. The real ts_006 (5.9 z) and ts_008 (2.8 z) beat every null margin, so their 2D candidates are probably real; only their 3D match is too weak. The synthetic set is easier than the real data. Apart from the one miss, none shows the 8–16 nm restart spread of the four real uncertain tomograms, so the benchmark tests the reliable regime well and the uncertain one only weakly."]));
+add(fig(REPO + "docs/figures/benchmark.png", 2210, 782, "Left: true error of the 24 synthetic tomograms (log scale), by difficulty and coloured by the label the pipeline gave. Right: margin Δ of the 28 null tomograms (grey) and of the correctly placed synthetic ones (blue); dashed line = the 4 z threshold."));
+
+add(H2("7.7 Tested, not adopted: wedge-aware scoring and a multistart optimiser"));
+add(P("Two further options were implemented and run on all three reconstructions and on the benchmark. Wedge-aware scoring compares the volumes only on the Fourier region that a ±55° tilt series about y measures. Measured on the data, the tilt axis is y, and the power falls off past 50–60° at both magnifications. Multistart starts Powell 6 times per candidate, and its stability restarts run the same coarse-to-fine schedule as the fit."));
+add(table("Variants compared. Cross-reconstruction: the worst corner distance among tomograms labelled reliable on IsoNet.", ["Variant", "IsoNet labels", "Worst cross-reconstruction, reliable", "Synthetic within 4 nm", "Minutes per tomogram"],
+  [[[b("Current (MIND + NGF)")], "8 / 4 / 2", [b("3.8 nm")], "23 / 24", "3.7"], ["+ wedge", "9 / 3 / 2", "92 nm", "23 / 24", "6.3"], ["+ multistart", "9 / 4 / 1", "88 nm", "23 / 24", "10.6"], ["+ wedge + multistart", "10 / 2 / 2", "89 nm", "23 / 24", "15.0"]],
+  [0.26, 0.16, 0.24, 0.17, 0.17], [GREEN, RED, RED, RED]));
+add(P([b("Reading the table. "), "Both options make the restarts agree, so more tomograms pass as reliable, and neither changes the benchmark. But ts_010, and ts_005 with the wedge option, are then labelled reliable while their IsoNet and deconvolved placements are 55–90 nm apart. In every variant and every reconstruction the in-plane position agrees within one voxel; what flips is the depth, between about 2–7 and about 18–19 medium voxels. That is a genuine two-depth ambiguity. The current pipeline reports it as uncertain, and the options would hide it, so they stay off by default."]));
 
 // 8 ---------------------------------------------------------------------------------
 add(H1("8. Theoretical background"));
@@ -362,7 +391,8 @@ add(table("Symbols.", ["Symbol", "Meaning"],
    [[im("Δ")], "margin of the best position over the runner-up"],
    [[im([r("d"), par([sub("M", "1"), r(", "), sub("M", "2")])])], "corner distance between two transforms"],
    [[im("C")], "set of confident free fits"],
-   [[im([r("MIND, NGF, J")])], "self-similarity descriptor, gradient-direction agreement, combined 3D objective"]],
+   [[im([r("MIND, NGF, J")])], "self-similarity descriptor, gradient-direction agreement, combined 3D objective"],
+   [[im([sub("e", "true"), r(", "), sub("M", "true")])], "true error and true transform of a synthetic tomogram (benchmark)"]],
   [0.3, 0.7]));
 
 body.pop();

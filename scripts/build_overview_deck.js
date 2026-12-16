@@ -187,6 +187,18 @@ async function icon(name, color) {
   s.addText("is how far any reliable placement moves: under one pixel of the medium image.", { x: 6.9, y: 2.4, w: 2.6, h: 1.2, fontSize: 14, color: C.text2, margin: 0, isTextBox: true });
   s.addText("Others move up to 59 nm. Comparing edge directions in 3D halved these shifts.", { x: 6.9, y: 3.7, w: 2.6, h: 1.2, fontSize: 14, color: C.accent6, margin: 0, isTextBox: true });
 
+  // 9b. known answers
+  s = pres.addSlide({ masterName: "Content", sectionTitle: "Results" });
+  s.addText("Testing with known answers", { placeholder: "title" });
+  s.addText("We made 24 practice images by cutting pieces out of the medium image at places we chose, then adding blur and noise until they were as hard as the real ones. We also made 28 images that cannot fit anywhere (flipped or turned sideways).", { x: 0.5, y: 1.2, w: 9.0, h: 1.0, fontSize: 15, color: C.text2, margin: 0, isTextBox: true });
+  const known = [["22 / 22", "practice images marked reliable landed in the right place (within 2.4 nm)", C.accent3], ["28 / 28", "images that cannot fit were all flagged as unreliable", C.accent3], ["1", "practice image was missed, and the method flagged that one itself", C.accent4]];
+  for (let i = 0; i < known.length; i++) {
+    const [n, t, col] = known[i], x = 0.5 + i * 3.1;
+    s.addShape(pres.shapes.ROUNDED_RECTANGLE, { x, y: 2.5, w: 2.8, h: 2.5, rectRadius: 0.12, fill: { color: C.background2 }, line: { type: "none" }, objectName: "Known card " + i });
+    s.addText(n, { x: x + 0.2, y: 2.7, w: 2.4, h: 0.9, fontSize: 40, bold: true, color: col, fontFace: THEME.headFontFace, margin: 0, isTextBox: true });
+    s.addText(t, { x: x + 0.2, y: 3.65, w: 2.4, h: 1.2, fontSize: 14, color: C.text2, margin: 0, valign: "top", isTextBox: true });
+  }
+
   // 10. seam
   s = pres.addSlide({ masterName: "Content", sectionTitle: "Results" });
   s.addText("Does the stitched picture look right?", { placeholder: "title" });
@@ -197,10 +209,10 @@ async function icon(name, color) {
   pres.addSection({ title: "What's next" });
   s = pres.addSlide({ masterName: "DarkList", sectionTitle: "What's next" });
   s.addText("What's still open", { placeholder: "title" });
-  const open = [["MdHelpOutline", "2 tomograms (006, 008) not confirmed", "Their best guess fits the layout, but the 3D match is weak."], ["MdStraighten", "No independent answer key", "Accuracy is measured by re-running on other data versions."], ["MdMemory", "An AI helper was tested", "A small neural network finds the right spots, but adds nothing to our method yet."]];
+  const open = [["MdHelpOutline", "2 tomograms (006, 008) not confirmed", "Their best guess fits the layout, but the 3D match is weak."], ["MdStraighten", "Practice images are easier than real ones", "Real data can also bend or get damaged; a harder practice set would test this."], ["MdLayers", "2 tomograms (005, 010) have two possible depths", "Where they sit side to side is clear; how deep is not, so they stay 'uncertain'."], ["MdMemory", "An AI helper was tested", "A small neural network finds the right spots, but adds nothing to our method yet."]];
   for (let i = 0; i < open.length; i++) {
     const [ic, h, t] = open[i];
-    const y = 1.6 + i * 1.2;
+    const y = 1.4 + i * 0.98;
     s.addShape(pres.shapes.OVAL, { x: 0.6, y, w: 0.75, h: 0.75, fill: { color: C.accent1 }, line: { type: "none" }, objectName: "Open circle " + i });
     s.addImage({ data: await icon(ic, "FFFFFF"), x: 0.77, y: y + 0.17, w: 0.41, h: 0.41, objectName: "Open icon " + i });
     s.addText([{ text: h, options: { bold: true, fontSize: 18, color: C.background1, breakLine: true } }, { text: t, options: { fontSize: 14, color: "D5DCE3" } }],

@@ -160,13 +160,14 @@ const u = r("u");
 add(
   new Paragraph({ heading: HeadingLevel.TITLE, children: [new TextRun("Multiscale Registration of Electron Tomograms")] }),
   new Paragraph({ spacing: { after: 160 }, children: [txt("Key documentation: methods, figures and the end-to-end workflow · ML4Microscopy Hackathon 3, challenge 1.6 · 16 December 2026", { italics: true, color: "5C5C5C" })] }),
-  stats([["14 → 1", "high-mag tomograms registered into one medium-mag tomogram"], ["12 / 14", "placed: 8 reliable, 4 uncertain"], ["0.7–3.8 nm", "reliable placements, worst-corner shift between reconstructions"], ["4 nm", "one medium-mag voxel (the accuracy yardstick)"], ["3 levels", "high → medium → low chained into one frame"]]),
+  stats([["14 → 1", "high-mag tomograms registered into one medium-mag tomogram"], ["12 / 14", "placed: 8 reliable, 4 uncertain"], ["0.7–3.8 nm", "reliable placements, worst-corner shift between reconstructions"], ["4 nm", "one medium-mag voxel (the accuracy yardstick)"], ["22 / 22", "synthetic tomograms labelled reliable that are within 2.4 nm of the known truth"]]),
   ...fig(REPO + "results/final_summary_figure.png", 1864, 1142, "Summary. Left: all placements on the medium-mag slab, coloured by label. Middle: reliability evidence per tomogram. Right: cross-reconstruction agreement and the medium → low registration.", 5.4),
   callout("The idea in four lines", [
     "1.  Search position in 2D first: FFT template matching over every position, on several evidence channels (intensity, membranes, MIND), fused as z-scores.",
     "2.  Hold rotation and scale near values shared by the whole set: all 14 high-mag tomograms were taken with the same microscope settings (joint fit, leave-one-out).",
     "3.  Polish the pose in 3D (7 parameters, on NCC + NGF) and test it: how well it correlates, how unique the position is, and whether perturbed restarts return to it.",
     "4.  Label each result reliable / uncertain / unreliable and check the labels against a full re-run on independently processed reconstructions.",
+    "5.  Test the whole pipeline where the answer is known: synthetic tomograms at known poses, and tomograms that cannot match.",
   ], "EEF3F8")
 );
 
@@ -183,7 +184,8 @@ add(twoCol("Commands (from the repository root)", [
   kv("Free fit", "~2 h CPU for 14 tomograms (full angle search)"),
   kv("Joint fit", "3–5 min per tomogram, 4 in parallel on a CI runner"),
   kv("Checks", "raw + deconvolved re-runs, ~30 min each on GitHub Actions"),
-  kv("Tests", "12 unit tests, synthetic pairs with known transforms"),
+  kv("Tests", "14 unit tests, synthetic pairs with known transforms"),
+  kv("Benchmark", "52 joint fits (24 synthetic + 28 null) on 4 runners, ~30 min"),
 ]));
 
 // ---- Panel 2: frames and transform
@@ -326,7 +328,7 @@ add(...table("Final placements (IsoNet, intensity + membrane + MIND, NCC + NGF i
    ["006", "unreliable", "0.12", "5.9", "12.0", "58.7"], ["008", "unreliable", "0.25", "2.8", "29.8", "9.6"]],
   [0.14, 0.16, 0.12, 0.18, 0.18, 0.22],
   [GREEN, GREEN, GREEN, GREEN, GREEN, GREEN, GREEN, GREEN, AMBER, AMBER, AMBER, AMBER, RED, RED]));
-add(P([b("Rule. "), "reliable = NCC ≥ 0.2 and Δ ≥ 4 z and stability ≤ 1 voxel; uncertain = two of three; unreliable = fewer. ", i("The 4 z threshold was set after seeing the data (placed tomograms 7.1–19.1 z, ts_008 2.8 z); a null test would make it independent.")]));
+add(P([b("Rule. "), "reliable = NCC ≥ 0.2 and Δ ≥ 4 z and stability ≤ 1 voxel; uncertain = two of three; unreliable = fewer. ", i("The 4 z threshold was set after seeing the data (placed tomograms 7.1–19.1 z, ts_008 2.8 z). The null test (panel 14) checks it: no tomogram that cannot match got above 1.4 z.")]));
 
 // ---- Panel 12: accuracy
 add(panel("12. Accuracy: agreement across independently processed reconstructions", "No ground truth exists, so the strongest available check is to re-run everything on different data."));
@@ -339,11 +341,12 @@ add(twoCol("What this measures", [
   kv("Uncertain", "1.6–27 nm"),
   kv("Unreliable", "9.6–59 nm"),
   kv("So", "the label ranks disagreement correctly, at group level; NGF halved it (panel 7)"),
+  kv("True error", "measured on synthetic tomograms with a known pose in panel 14"),
 ]));
 
 // ---- Panel 13: chaining and outputs
 add(panel("13. Chaining to the low-mag overview and outputs", "One more registration closes the loop: every high-mag tomogram in the overview frame."));
-add(...fig(REPO + "docs/figures/chain.png", 1590, 440, "Transforms compose: high → medium (this work, 14 matrices) then medium → low (one free fit).", 8.4));
+add(...fig(REPO + "docs/figures/chain.png", 1590, 440, "Transforms compose: high → medium (this work, 14 matrices) then medium → low (one free fit).", 5.6));
 add(twoCol("Equations", [
   eqc([sub("M", "h→l"), r(" = "), sub("M", "m→l"), r(" · "), sub("M", "h→m")]),
   eqc([sub("M", "Å"), r(" = "), sub("D", "l"), r(" M "), sup(sub("D", "h"), "−1"), r(",   D = diag"), par([sub("v", "z"), r(", "), sub("v", "y"), r(", "), sub("v", "x"), r(", 1")])]),
@@ -353,21 +356,55 @@ add(twoCol("Equations", [
   kv("transforms.json", "voxel and Å matrices, high → medium and high → low, with labels"),
   kv("Volumes", "each high-mag tomogram resampled into the medium frame, and the medium crop in each high-mag frame (MRC, 2.2 GB, rebuilt by export_aligned.py)"),
   kv("Mosaic", "slab with all footprints and a label volume"),
+  kv("Low frame", "medium + 14 chained high-mag tomograms on a crop of the low volume (results/low_frame)"),
+]));
+add(...fig(REPO + "results/low_frame/mosaic_preview.png", 1815, 649, "All three magnifications in the low-mag frame, sampled along the tilted specimen plane. Left: low mag alone. Middle: medium pasted in, high mag on top. Right: footprints (blue medium; green reliable, amber uncertain high mag).", 5.0));
+
+// ---- Panel 14: benchmark and null test
+add(panel("14. Ground-truth benchmark and null test", "The only test where the right answer is known: does reliable mean correct, and do wrong answers get rejected?"));
+add(...fig(FIG + "benchmark.png", 2210, 782, "Left: true error of 24 synthetic tomograms at three difficulty levels, coloured by the label the pipeline gave them. Right: margins of 28 tomograms that cannot match (grey) against synthetic tomograms placed correctly (blue).", 9.2));
+add(twoCol("How the test set is built", [
+  eqc([sub("V", "syn"), r(" = W ∗ "), par([sqrt(sub("f", "low")), r(" · z"), par([sub("V", "deconv"), par([r("M x")]), r(" + λ n")]), r(" + "), sqrt([r("1 − "), sub("f", "low")]), r(" · "), sub("n", "fine")])]),
+  eqc([sup("λ", "*"), r(" : NCC"), par([sup("λ", "*")]), r(" = "), sub("c", "target"), r(" ∈ {0.45, 0.35, 0.25}")]),
+  eqc([sub("e", "true"), r(" = d"), par([sub("M", "fit"), r(", "), sub("M", "true")])]),
+  note(["(31) a synthetic high-mag tomogram: the deconvolved medium tomogram sampled at a known pose M, plus independent noise n at 1 and 3 medium voxels, fine detail ", im([sub("n", "fine")]), " (", im([sub("f", "low")]), " = 0.28 measured on a real high-mag tomogram) and a ±60° missing wedge W. (32) λ is bisected per tomogram so that the NCC at the true pose hits a target bracketing the real 0.34–0.49. (33) true error, as a corner distance. The fit aligns against the IsoNet medium tomogram, not the deconvolved one. Null: every real tomogram mirrored in x, and rotated 90°."]),
+], "Result (final pipeline, GitHub Actions)", [
+  kv("Within 4 nm", "23 / 24 (8/8, 8/8, 7/8 by difficulty)"),
+  kv("Reliable", "22 tomograms, true error median 0.8 nm, max 2.4 nm: all correct"),
+  kv("The miss", "hardest level, fitted NCC 0.05: labelled unreliable"),
+  kv("Null set", "28 / 28 unreliable; margin max 1.4 z (threshold 4 z); NCC ≤ 0.17"),
+  kv("006, 008", "margins 5.9 and 2.8 z beat every null: probably real 2D candidates, weak in 3D"),
+  kv("Caveat", "synthetic data are easier than real (no distortion, dose damage, or specimen change between magnifications)"),
+]));
+
+// ---- Panel 15: tested, not adopted
+add(panel("15. Tested, not adopted: wedge-aware scoring and a multistart optimiser", "Better-looking labels are not better answers: the cross-reconstruction check caught it."));
+add(twoCol("What was tried", [
+  eqc([r("s = NCC"), par([sup("ℱ", "−1"), sq([r("W · ℱ v")]), r(", "), sup("ℱ", "−1"), sq([r("W · ℱ t")])]), r(",   W = 1 if |"), sub("k", "z"), r("| ≤ tan 55° |"), sub("k", "x"), r("|")]),
+  note(["(34) wedge-aware score: both volumes restricted to the Fourier region a ±55° tilt series about y measures. Measured on the data: tilt axis y, power falls off past 50–60° at both magnifications, IsoNet filled in little. Multistart: 6 Powell starts per candidate, and stability restarts that run the same coarse-to-fine schedule as the fit."]),
+], "Outcome (IsoNet labels · worst cross-reconstruction among reliable · synthetic within 4 nm)", [
+  kv("Current", "8 / 4 / 2 · 3.8 nm · 23 / 24 · 3.7 min per tomogram"),
+  kv("+ wedge", "9 / 3 / 2 · 92 nm · 23 / 24 · 6.3 min"),
+  kv("+ multistart", "9 / 4 / 1 · 88 nm · 23 / 24 · 10.6 min"),
+  kv("+ both", "10 / 2 / 2 · 89 nm · 23 / 24 · 15.0 min"),
+  kv("Why", "ts_005 / ts_010 promoted to reliable, but IsoNet/raw and deconv then sit at different depths (z ≈ 2–7 vs ≈ 18–19 medium voxels); y, x agree within 1 voxel"),
+  kv("Decision", "keep the current defaults: uncertain correctly reports a real two-depth ambiguity"),
 ]));
 
 // ---- Panel 14: limits and next
-add(panel("14. Limits and next steps"));
+add(panel("16. Limits and next steps"));
 add(callout("Limits", [
-  "Accuracy is measured as agreement between reconstructions of the same tilt series, not against ground truth.",
-  "The margin threshold (4 z) was chosen after seeing the data.",
-  "ts_006 and ts_008 remain candidates: low margin and unstable restarts.",
+  "No fiducials: true error comes from synthetic tomograms (easier than real data); real accuracy is agreement between reconstructions of the same tilt series.",
+  "The margin threshold (4 z) was chosen after seeing the data; the null test supports it (max null margin 1.4 z).",
+  "ts_006 and ts_008 remain candidates: weak 3D match and unstable restarts.",
+  "ts_005 and ts_010: in-plane position solid, depth ambiguous between two solutions about 15 voxels apart.",
   "Missing-wedge effects are not modelled in the 3D score.",
 ], "FBE1E1", "A12A2B"));
 add(callout("Next steps", [
-  "Ground-truth benchmark: cut patches from the medium tomogram, upsample and degrade them to look like high-mag data, hide them at known transforms; gives true error in nm and calibrated thresholds.",
-  "Null test for the margin: score templates that cannot match (rotated, mirrored, wrong tomogram) to turn Δ into a false-match probability.",
-  "More restarts (20) with larger nudges to separate the 4 uncertain tomograms.",
-  "Tune the NGF weight w (fixed at 0.5 here) against the ground-truth benchmark above.",
+  "Resolve the two-depth ambiguity of ts_005 / ts_010, e.g. from the medium tomogram's own depth profile of the specimen layer.",
+  "Harder benchmark: add non-rigid distortion and dose damage to the synthetic tomograms, so the uncertain regime is tested too.",
+  "Fiducial or manual spot checks on a few real tomograms.",
+  "Tune the NGF weight w (fixed at 0.5 here) on the benchmark.",
 ], "E2F5E5", "0A7A1A"));
 
 body.push(new Paragraph({ spacing: { before: 0, after: 0, line: 20 }, children: [new TextRun({ text: "", size: 2 })] }));

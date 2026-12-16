@@ -180,14 +180,35 @@ async function icon(name, color) {
     { x: 5.4, y: 3.35, w: 4.1, h: 1.2, fontSize: 13 });
   s.addNotes("High to low is the product of the two transforms. In the mosaic, membranes run continuously across the pasted box edges: a visual check that needs no ground truth.");
 
+  // 9b low frame
+  s = pres.addSlide({ masterName: "Content", sectionTitle: "Results" });
+  s.addText("All 14 high-mag tomograms in the low-mag frame", { placeholder: "title" });
+  s.addImage({ path: REPO + "results/low_frame/mosaic_preview.png", x: 0.5, y: 1.2, w: 9.0, h: 9.0 * 649 / 1815, objectName: "Low-frame mosaic" });
+  T(s, [{ text: "Low mag alone  ·  medium pasted in, high mag on top  ·  footprints ", options: { color: C.accent6 } }, { text: "(blue medium, green reliable, amber uncertain)", options: { color: C.accent6, italic: true } }], { x: 0.5, y: 4.45, w: 9.0, h: 0.35, fontSize: 12 });
+  T(s, "Chained transforms M(h→l) = M(m→l) · M(h→m); sampled along the specimen plane, which sits ~3° tilted in the low frame.", { x: 0.5, y: 4.8, w: 9.0, h: 0.4, fontSize: 13, color: C.text2 });
+  s.addNotes("results/low_frame holds the low crop, the medium and all 14 high-mag tomograms resampled into the low frame, the mosaic and its label volume, and transforms_low_frame.json.");
+
+  // 9c benchmark
+  s = pres.addSlide({ masterName: "Content", sectionTitle: "Results" });
+  s.addText("Known answers: reliable means correct", { placeholder: "title" });
+  s.addImage({ path: FIG + "benchmark.png", x: 0.5, y: 1.1, w: 9.0, h: 9.0 * 782 / 2210, objectName: "Benchmark figure" });
+  [["22 / 22", "synthetic tomograms labelled reliable are within 2.4 nm of the truth", C.accent3],
+   ["28 / 28", "tomograms that cannot match (mirrored, rotated 90°) labelled unreliable", C.accent3],
+   ["1.4 z", "largest margin any null reached; the threshold is 4 z", C.text2]].forEach(([n, t, col], k) => {
+    const x = 0.5 + k * 3.05;
+    T(s, n, { x, y: 4.35, w: 1.25, h: 0.6, fontSize: 26, bold: true, color: col, fontFace: THEME.headFontFace, valign: "middle" });
+    T(s, t, { x: x + 1.3, y: 4.3, w: 1.65, h: 0.75, fontSize: 11, color: C.accent6, valign: "middle" });
+  });
+  s.addNotes("24 synthetic tomograms cut from the deconvolved medium tomogram at known poses, with fine detail, independent noise and a 60 degree missing wedge; noise calibrated so the true-pose NCC is 0.45, 0.35 or 0.25, bracketing the real 0.34-0.49. Fitted against IsoNet. 23 of 24 within 4 nm; the miss is the one labelled unreliable. Caveat: synthetic data are easier than real; none showed the 8-16 nm restart spread of the real uncertain four.");
+
   // 10 limits
   pres.addSection({ title: "Close" });
   s = pres.addSlide({ masterName: "DarkList", sectionTitle: "Close" });
   s.addText("What we can't claim yet, and what's next", { placeholder: "title" });
-  await iconRow(s, "MdHelpOutline", "ts_006 and ts_008 unconfirmed", "Reconstructions agree on candidate positions and they fit the layout, but 3D NCC is 0.12 and 0.25.", 0.6, 1.5, 8.2, true);
-  await iconRow(s, "MdStraighten", "No ground truth", "Accuracy is consistency across reconstructions; fiducials or manual spot checks would close this.", 0.6, 2.5, 8.2, true);
-  await iconRow(s, "MdMemory", "Learned channel", "Finds every held-out position but adds nothing when fused; only weakly backs 006/008.", 0.6, 3.5, 8.2, true);
-  T(s, "Next: non-rigid refinement · more datasets to train the learned channel", { x: 0.6, y: 4.65, w: 8.8, h: 0.4, fontSize: 14, color: "B8C2CC" });
+  await iconRow(s, "MdHelpOutline", "ts_006 and ts_008 unconfirmed", "Their 2D margins beat every null tomogram, but the 3D NCC is only 0.12 and 0.25.", 0.6, 1.5, 8.2, true);
+  await iconRow(s, "MdLayers", "ts_005 and ts_010: two possible depths", "In-plane position solid; depth flips between ~2–7 and ~18–19 voxels across reconstructions.", 0.6, 2.5, 8.2, true);
+  await iconRow(s, "MdStraighten", "No fiducials", "True error comes from synthetic tomograms, which are easier than real data.", 0.6, 3.5, 8.2, true);
+  T(s, "Next: resolve the two-depth cases · harder benchmark (distortion, dose damage) · spot checks", { x: 0.6, y: 4.65, w: 8.8, h: 0.4, fontSize: 14, color: "B8C2CC" });
 
   // backups
   pres.addSection({ title: "Backup" });
@@ -205,10 +226,21 @@ async function icon(name, color) {
   T(s, "Medium → low, where resolutions are closer: SSIM 0.49", { x: 0.5, y: 3.6, w: 9.0, h: 0.5, fontSize: 14, color: C.accent6 });
 
   s = pres.addSlide({ masterName: "Content", sectionTitle: "Backup" });
+  s.addText("Backup: tested, not adopted", { placeholder: "title" });
+  const hd = (t) => ({ text: t, options: { bold: true, color: "FFFFFF", fill: { color: HEX.dk2 } } });
+  const rows = [[hd("Variant"), hd("IsoNet labels"), hd("Worst cross-rec., reliable"), hd("Synthetic ≤ 4 nm"), hd("min / tomogram")],
+    [{ text: "Current (MIND + NGF)", options: { bold: true } }, "8 / 4 / 2", { text: "3.8 nm", options: { bold: true, color: HEX.accent3 } }, "23 / 24", "3.7"],
+    ["+ wedge-aware score", "9 / 3 / 2", { text: "92 nm", options: { color: HEX.accent5 } }, "23 / 24", "6.3"],
+    ["+ multistart", "9 / 4 / 1", { text: "88 nm", options: { color: HEX.accent5 } }, "23 / 24", "10.6"],
+    ["+ both", "10 / 2 / 2", { text: "89 nm", options: { color: HEX.accent5 } }, "23 / 24", "15.0"]];
+  s.addTable(rows, { x: 0.5, y: 1.25, w: 9.0, colW: [2.6, 1.5, 2.1, 1.5, 1.3], fontSize: 13, color: HEX.dk1, fontFace: "Calibri", border: { type: "solid", pt: 0.75, color: "C9CED4" }, rowH: 0.42, objectName: "Variant table" });
+  T(s, "More tomograms pass as reliable, but ts_005 / ts_010 then sit 55–90 nm apart across reconstructions: the depth flips between two solutions. The current pipeline reports that as uncertain, so the options stay off.", { x: 0.5, y: 3.65, w: 9.0, h: 1.1, fontSize: 15, color: C.accent6 });
+
+  s = pres.addSlide({ masterName: "Content", sectionTitle: "Backup" });
   s.addText("Backup: compute and reproducibility", { placeholder: "title" });
   await iconRow(s, "MdCloudDownload", "Streaming data", "Zenodo archives read on the fly and stopped early: 7.3 GB of 72 GB.", 0.5, 1.3, 8.3);
   await iconRow(s, "MdMemory", "CPU for everything but the CNN", "GitHub Actions and Kaggle; joint fit ~3–5 min per tomogram. CNN: 63 GPU minutes.", 0.5, 2.2, 8.3);
-  await iconRow(s, "MdCode", "One command per step", "Free fit, joint fit, export, medium → low; 12 unit tests (see README).", 0.5, 3.1, 8.3);
+  await iconRow(s, "MdCode", "One command per step", "Free fit, joint fit, export, medium → low; 14 unit tests (see README).", 0.5, 3.1, 8.3);
   await iconRow(s, "MdVerified", "Clean-copy check passed", "Fresh clone + new environment: 9/9 tests pass; ts_003 reproduced to 0.000 nm.", 0.5, 4.0, 8.3);
 
   await pres.writeFile({ fileName: OUT });

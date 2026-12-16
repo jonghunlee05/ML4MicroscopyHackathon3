@@ -88,7 +88,7 @@ def figure(syn: pd.DataFrame, null: pd.DataFrame, path: str) -> None:
                       color=COL[lab], edgecolor="white", linewidth=0.8, zorder=3,
                       label=lab if i == 0 or lab not in a.get_legend_handles_labels()[1] else None)
     a.axhspan(0.08, VOXEL_NM, color="#0AAC23", alpha=0.08, zorder=0)
-    a.text(-0.45, 0.1, "green band: ≤ 1 medium-mag voxel (4 nm)", ha="left", va="bottom", fontsize=9, color="#0A7A1A")
+    a.text(1.5, 3.4, "≤ 1 medium-mag voxel (4 nm)", ha="center", va="top", fontsize=9, color="#0A7A1A")
     a.set_yscale("log")
     a.set_ylim(0.08, max(400, syn.true_error_nm.max() * 1.5))
     a.set_xticks(range(len(levels)), [f"true-pose NCC {lv:.2f}" for lv in levels])

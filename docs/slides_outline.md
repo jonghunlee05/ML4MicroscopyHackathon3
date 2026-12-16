@@ -1,6 +1,6 @@
 # Slides outline: Multiscale registration for electron tomograms
 
-Challenge 1.6, ML4Microscopy Hackathon 3. Target: about 11 slides, 7–8 minutes.
+Challenge 1.6, ML4Microscopy Hackathon 3. Target: about 13 slides, 7–8 minutes.
 Each slide has a headline (the claim), the content, and the figure to use.
 
 ---
@@ -95,6 +95,14 @@ Each slide has a headline (the claim), the content, and the figure to use.
 - 3.8 nm is under one 4 nm medium-mag voxel. Uncertain placements disagree by 1.6–27 nm and unreliable ones by 10–59 nm, so the labels track real error.
 - Figure: panel B.
 
+## 8b. Ground truth: a benchmark with known answers
+
+- **When we know the answer, "reliable" is always right: 22 of 22 within 2.4 nm**
+- 24 synthetic high-mag tomograms cut from the deconvolved medium tomogram at known poses, with fine detail, a missing wedge and noise set so the true-pose NCC is 0.45 / 0.35 / 0.25. Aligned against the IsoNet tomogram.
+- 23 / 24 within one voxel; the one miss is labelled unreliable.
+- Null test: 28 tomograms that cannot match (mirrored / rotated) are all labelled unreliable; the largest margin is 1.4 z, against a 4 z threshold.
+- Figure: `docs/figures/benchmark.png`.
+
 ## 9. All three magnifications
 
 - **Medium → low is an easy, confident fit, so high-mag positions chain through to the low-mag overview**
@@ -103,20 +111,23 @@ Each slide has a headline (the claim), the content, and the figure to use.
   - 4×4 transforms in voxel and physical (Å) units (`transforms.json`);
   - each high-mag tomogram resampled into the medium frame, and the medium tomogram into each high frame (MRC);
   - a mosaic volume with a label map.
-- Figure: panel C, plus a screenshot of the mosaic in a viewer.
+- Figure: `results/low_frame/mosaic_preview.png` (medium and 12 high-mag tomograms in the low-mag frame).
 
 ## 10. Limits and next steps
 
 - **What we can't claim yet**
 - ts_006 and ts_008 have candidate positions that the reconstructions agree on, and they fit the layout, but their 3D match is weak (NCC 0.12 and 0.25).
-- There is no ground truth. The accuracy evidence is self-consistency across reconstructions, not independent fiducials.
+- No fiducials. True error comes from a synthetic benchmark (easier than real data) plus self-consistency across reconstructions.
 - Learned channel: finds all 12 held-out positions, but its margins are weaker and it adds nothing to the fusion. It picks the same 006 and 008 candidates, but only by about 1 z.
 - Next steps:
   - fiducial or manual spot-checks on a few tomograms;
+  - resolve the two-depth ambiguity of ts_005 / ts_010 (e.g. use the medium tomogram's own depth profile);
   - non-rigid refinement;
   - running on more datasets so the learned channel has more training data.
 
 ## Backup slides
+
+- Tested, not adopted: wedge-aware scoring and a multistart optimiser. They promote ts_005 / ts_010 to reliable, but the reconstructions then disagree by 55–90 nm: the depth flips between two solutions ~15 voxels apart. The uncertain label is the honest answer.
 
 - The organiser's SSIM metric is unreliable for high↔medium (values are low even for correct placements), which is why we report our own measures.
 - Compute: everything runs on CPU through GitHub Actions and Kaggle; GPU was used only for the learned channel (63 minutes).

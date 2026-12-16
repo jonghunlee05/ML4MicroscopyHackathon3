@@ -177,6 +177,33 @@ fused 17.7. Every channel finds the reference position for all 12. Slab alone he
 - **Adopted MIND + NGF as the default** (`run_joint_fit.py`: NGF weight 0.5 when `--evidence fused`).
   Final results → `results/joint_mind_ngf_isonet/` (+ `aligned/`). The NCC-only `joint_fused_*` are kept for comparison.
 
+## Ground-truth benchmark, null test, low-frame export (GitHub Actions `benchmark.yml`, run 49838293008)
+- `make_benchmark.py`: synthetic high-mag tomograms cut from the *deconvolved* medium tomogram (source) at
+  known poses (prior ± its spread; centres y, x 100–1022, z 3–25), aligned against the *IsoNet* one (target).
+  Fine detail: 0.28 of a real high-mag tomogram's variance is at medium-visible scales, the rest added as
+  σ = 0.8 px noise; independent noise at 1 and 3 medium voxels, bisected per tomogram to hit a true-pose NCC
+  of 0.45 / 0.35 / 0.25 (8 each); ±60° missing wedge about y. Null: 14 real tomograms mirrored in x + 14
+  rotated 90°. 4 shards × 13 fits, about 30 min.
+- First try with a fixed noise level gave true-pose NCC 0.78–0.90 (too easy), hence the calibration.
+- Result: 23/24 within 4 nm; 22 reliable, all ≤ 2.4 nm (median 0.8); 1 uncertain (2.3 nm, margin 3.9 z);
+  1 unreliable = the only miss (262 nm, fitted NCC 0.05). Null: 28/28 unreliable, margin max 1.4 z, NCC ≤ 0.17.
+  Real 006 (5.9 z) and 008 (2.8 z) beat every null margin.
+- `chain_to_low.py`: crop of the low volume around the medium footprint (start zyx 467, 463, 330; shape
+  114 × 379 × 377), medium + chained high-mag tomograms, mosaic (finer pasted over coarser), preview along
+  the tilted specimen plane (medium is ~3° tilted in the low frame, so a flat slab cuts it). Low-mag cache
+  was on the old branch, so the job re-streamed it (80 min) and cached it on justin.
+
+## Wedge-aware scoring and multistart (GitHub Actions `joint-fit-v2.yml`, run 49842969705) → results/v2_*, results/variants/
+- Wedge measured on the data: tilt axis y; power in kz–kx falls off past ~50–60° at both 11 Å and 40 Å;
+  IsoNet filled in little (power at 80–90° ≈ 0.03–0.06 of the kx axis). So the two wedges nearly coincide.
+- `wedge_tilt`: both volumes filtered to the commonly measured region before NCC / NGF. `n_starts` = 6 coarse
+  Powell starts; `restart_continuation`: stability restarts run coarse → fine like the fit.
+- Labels 8/4/2 → 9/3/2 (wedge), 9/4/1 (multistart), 10/2/2 (both). Synthetic: 23/24 in every variant.
+  But the worst cross-reconstruction among reliable goes 3.8 → 88–92 nm: ts_005 and ts_010 get promoted
+  while IsoNet/raw and deconv pick different depths (z ≈ 2–7 vs ≈ 18–19 medium voxels); y, x agree < 1 voxel.
+- **Not adopted.** The uncertainty of 005/010 is a real depth ambiguity; the options only made the
+  restart test agree with itself. Kept as opt-in flags.
+
 ## Compute notes / gotchas
 - GitHub `workflow_dispatch` needs the workflow on the default branch → we trigger by pushing `.github/*.trigger` files.
 - Zenodo data is cached between runs with `actions/cache` (`zenodo-isonet-v1`).
