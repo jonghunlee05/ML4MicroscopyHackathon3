@@ -261,16 +261,18 @@ add(table("Status of each component.", ["Component", "Status", "Notes"],
    ["3D export and mosaic (4.12)", "Done", "2.2 GB of MRC files"],
    ["Summary figure, README, overview deck", "Done", "In the repository"],
    ["Learned channel (4.8)", "Done", "Finds all 12 positions held out; no gain in fusion, so not used"],
+   ["Clean-copy check", "Done", "Fresh clone, new environment: 9/9 tests pass; ts_003 reproduced to 0.000 nm"],
    ["ts_006, ts_008", "Open", "Candidate positions only; weak 3D match"],
    ["Presentation slides", "Done", "10 slides plus 3 backups"]],
   [0.36, 0.13, 0.51],
-  [GREEN, GREEN, GREEN, GREEN, GREEN, GREEN, GREEN, GREEN, GREEN, GREEN, RED, GREEN]));
+  [GREEN, GREEN, GREEN, GREEN, GREEN, GREEN, GREEN, GREEN, GREEN, GREEN, GREEN, RED, GREEN]));
 add(P([b("Compute. "), "Everything except the learned channel runs on CPU, on GitHub Actions runners and Kaggle notebooks; the joint fit takes about 3–5 minutes per tomogram. GPU was used only for the learned channel: 63 minutes on a Kaggle GPU, against a budget of 3 hours."]));
 
 // 7 ---------------------------------------------------------------------------------
 add(H1("7. Benchmark results"));
 add(H2("7.1 Synthetic recovery"));
 add(P("On synthetic pairs with known transforms (rotations 37°, 120° and 211° with tilts and shifts), the free pipeline recovers the transform to about 0.1 low-mag voxel (about 0.4 nm at 40 Å). The test suite also checks the constrained fit, the shared-parameter estimate, the export line-up and the occupied-area exclusion; all 9 tests pass."));
+add(P([b("Clean-copy check. "), "To confirm that someone else can reproduce the work, the repository was cloned fresh from GitHub and installed into a new Python 3.13 environment. All 9 tests pass (79 s). The documented joint-fit command reproduces the committed placement of ts_003 exactly (corner distance 0.000 nm; NCC 0.424, margin 16.7 z, reliable) in 2.5 minutes on a laptop CPU. The export command writes the transforms and both resampled volumes."]));
 add(H2("7.2 Effect of each idea"));
 add(table("Outcome on the 14 high-mag tomograms by method version.", ["Version", "Result", "Comment"],
   [["Free fit (each tomogram alone)", "7 confident, 3 unstable, 4 wrong angle", "Wrong fits had angles of 82–303° and NCC ≤ 0.27"],
