@@ -33,6 +33,10 @@ dependencies = [
     "ipympl",
 ]
 
+[project.optional-dependencies]
+test = ["pytest"]
+learned = ["torch"]  # only for scripts/learned_channel.py
+
 [project.urls]
 "Source" = "https://github.com/rosalindfranklininstitute/ML4MicroscopyHackathon3"
 "Tracker" = "https://github.com/rosalindfranklininstitute/ML4MicroscopyHackathon3/issues"

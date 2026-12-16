@@ -1,0 +1,184 @@
+# Multiscale Registration for Electron Tomograms — working notes
+
+This is the running log, oldest first. For the finished method and results see `README.md`.
+Paths in the first sections (`scripts/stream_index.sh`, `colab/`, `data/`) are outside this repo, in its parent folder.
+
+## Layout
+- `ML4MicroscopyHackathon3/` — clone of the RFI starter repo; venv at `.venv` (`pip install -e .`)
+- `scripts/stream_index.sh` — streams a Zenodo `.tar.zst` without saving it: writes a full listing
+  and extracts only small metadata (mdoc/star/xml/...). Usage: `scripts/stream_index.sh <rec> <file> <outdir>`
+- `data/<set>/listing.txt` + `data/<set>/meta/` — output of the above
+
+## Activate
+    source ML4MicroscopyHackathon3/.venv/bin/activate
+    jupyter lab ML4MicroscopyHackathon3/example.ipynb   # needs %matplotlib widget (ipympl)
+
+## Dataset (Zenodo community vcc01, CC-BY-4.0, murine cells)
+| record   | content                    | size     |
+|----------|----------------------------|----------|
+| 24986409 | Isonet HighMag (.tar.zst)  | 41.1 GB  |
+| 24981332 | Isonet MediumMag (.tar.zst)| 23.2 GB  |
+| 24980867 | Isonet LowMag (.tar.zst)   | 37.7 GB  |
+| 24967910 | WARP all mags (.tar.xz)    | 116.7 GB |
+
+URL: `https://zenodo.org/records/<rec>/files/<file>?download=1` (~3.7 MB/s measured).
+Archive layout (MediumMag): `MediumMag/warp_tiltseries/reconstruction/{deconv/,...}/*.mrc`, ~755 MB per tomogram.
+
+**Disk: only ~13 GB free.** Never download whole archives. Once listings are in, extract only the
+chosen tomograms by streaming: `curl ... | zstd -dc | tar -xf - --include '<path>'`.
+Priority is high↔medium registration (14 high-mag tomograms vs 1 medium).
+
+## Starter-code findings
+- No `align` function exists yet: only scoring (`compare.py`) and IO helpers (`utils.py`).
+- 3D scoring (`check_correlations_3d`) works on mock data: SSIM 0.81 at the true transform, dropping with shift.
+- Convention: matrices are scipy `affine_transform` *pull* matrices in (z, y, x) order mapping
+  high-mag voxel -> low-mag voxel (scale = pixel_high/pixel_low, translation = offset in low-mag voxels).
+- **Bug in example 2D cell:** 3D->2D conversion takes `M[:2,3]` (z,y translation) instead of `M[1:3,3]` (y,x),
+  and the `M[:2,:2]` block instead of `M[1:3,1:3]`. With the fix the true transform scores best (0.36 full-Z
+  projection, 0.59 when projecting only the matching Z slab).
+- `compare_structural_similarity_2d` normalises its inputs in place (`-=`, `/=`): pass copies / float arrays.
+- `pyproject` setuptools_scm writes `src/et_tools/_version.py` (stale name, harmless).
+
+## Initial geometry (from metadata, to fill in)
+Use mdoc `StagePosition`/`ImageShift`/`PixelSpacing` (`utils.get_mdoc_info`) + MRC voxel size for an initial
+scale+translation guess, then refine (e.g. phase correlation on projections → 3D intensity-based refinement).
+
+## Getting the data (Colab → Google Drive)
+Laptop is too slow/small for the archives, so `colab/download_data.ipynb` streams MediumMag + HighMag on a Colab
+machine, keeps only `*/reconstruction/*` + metadata, and copies them to `My Drive/ET_hackathon/isonet/`
+(plus full `*_listing.txt` of each archive). Set `INCLUDE_LOWMAG = True` in cell 1 to add LowMag.
+Known so far: HighMag tomos 11 Å/px, ~83 MB each (ts_001…015, 14 total); MediumMag ts_014 at 40 Å/px, 755 MB
+(`corrected_tomos/*_iter30.mrc` = final Isonet output). Initial high→medium scale ≈ 11/40 = 0.275.
+
+**Chosen route: Kaggle** — `kaggle/download_data_kaggle.ipynb` (Internet On, Accelerator None, Save & Run All).
+Unpacks to scratch, then saves to `/kaggle/working/isonet` in priority order under 19 GB:
+metadata → high-mag tomos → medium `corrected_iter30` → other medium/low → deconv → masks.
+Turn the output into a Kaggle Dataset to attach it to the alignment notebooks. No GPU needed for download or (likely) alignment.
+
+## Alignment code (in ML4MicroscopyHackathon3/)
+- `src/hackathon_alignment/align.py` — `align_volumes(low, high, scale)` / `align_mrc(low_path, high_path)`.
+  Returns a 4x4 matrix (high voxel → low voxel, z,y,x; same convention as `check_correlations_3d`) plus quality
+  numbers: final NCC, coarse PSR + angle contrast (is the match unique?), stability from perturbed restarts (nm).
+  Steps: resample high onto low grid → 2D masked NCC over all in-plane angles → z sweep → 3D refine
+  (in-plane angle, 2 tilts, shift, scale), coarse-to-fine. `flips=` option tests mirrored handedness.
+- `src/hackathon_alignment/synthetic.py` — synthetic pairs with known transform; `tests/test_align.py` (pytest, 5 pass).
+  Recovers 37°/211°/120° rotations + tilts to ~0.1 low voxel (~0.4 nm at 40 Å).
+- `src/hackathon_alignment/report.py` — overlay PNG (footprint on low projection, high vs warped low, checkerboard).
+- `scripts/run_alignment.py --low <medium.mrc> --high "<glob>" --out <dir>` — batch run → results.json,
+  summary.csv, PNGs, organiser SSIM. ~6 s per volume on synthetic data (CPU).
+- Fixed the 2D axis bug in `example.ipynb` (uses the y/x block now).
+- Not yet handled: 2D tilt-series/micrograph registration; non-rigid distortion; medium↔low (same code should work).
+
+## Download result (2026-12-15, Kaggle `et-multiscale-download` v2)
+Both IsoNet archives streamed fully (~75 min at ~4.5 MB/s/stream). Reconstruction folders held 110k files / 72 GB
+(mostly IsoNet training subtomograms + model .h5). Saved 19 GB by priority; all tomograms kept.
+Per high-mag ts (14, ts_001…015): `HighMag/warp_tiltseries/reconstruction/{G04_L15_ts_XXX_11__00Apx.mrc, deconv/…,
+corrected_tomos/…_corrected_iter{10,20,30}.mrc, isonet_mask/…}` (83 MB each); duplicates under `warp_selected_tiltseries/`.
+Medium: `MediumMag/warp_tiltseries/reconstruction/{deconv/, corrected_tomos/…_iter{10,20,30}}` ts_014 (755 MB).
+**No .mdoc/.xml/.star metadata in the IsoNet archives** (probably only in the WARP archive).
+Gotcha: `kaggle kernels output --file-pattern` only searches the first page of output files → unusable with 110k files.
+→ Alignment runs on Kaggle: `kaggle/align_v5/` (notebook `et-multiscale-align`, reads the download output as input,
+writes a clean `/kaggle/working/data` copy + `results/isonet_high_to_medium/`).
+
+**Update (17:30):** the download notebook's output can't be reused. When attached to another notebook it's mounted via
+gcsfuse, which can't reach files 6+ folders deep (0/118 tomograms readable). New approach, in `kaggle/align_v5/` (v5):
+the alignment notebook streams Zenodo itself and **stops early**, because all needed files sit at the start of the
+archives (high: IsoNet iter30 by 7.3 GB, raw/deconv by 2.3 GB of 46 GB; medium: iter30 by 1.9 GB of 26 GB).
+Saves flat folders `/kaggle/working/data/{high_isonet,high_raw,high_deconv,medium_isonet,medium_deconv}` (~5 GB),
+then aligns high_isonet → medium_isonet.
+
+## v5 free-fit results (2026-12-15) → results/v5_free_isonet/ (in this repo)
+- Early-stop streaming worked: all 44 tomograms in ~28 min (7.3 GB read of 72 GB). Alignment ~2 h CPU.
+- 9/14 consistent: in-plane ~1°, relative scale ~1.034, small tilts, NCC 0.34–0.50.
+  Confident (restarts agree): 003, 004, 009, 011, 012, 013, 015. Unstable: 001, 005, 010.
+  Failed (wrong angle 82–303°, NCC ≤0.27): 002, 006, 007, 008.
+- Organiser SSIM is low everywhere (0.07–0.25) and ranks failed ts_002 highest → not usable alone.
+
+## Joint fit (kaggle/jointfit/, Kaggle et-multiscale-jointfit)
+- `shared_parameters()` in align.py: median rotation/tilt/scale of confident free fits
+  (leave-one-out per tomogram). From v5: angle 1.07 ± 0.17°, scale 1.035 ± 0.003.
+- `align_volumes_constrained()`: angle ±3°, tilts ±4°, scale ±1.5% around the prior;
+  top-6 positions from the 2D search refined in 3D; margin = NCC gap best vs runner-up.
+- `scripts/run_joint_fit.py`: labels each tomogram reliable / uncertain / unreliable
+  (NCC ≥ 0.2, margin ≥ 0.03, restart median ≤ 1 vox) and reports free-vs-joint distance.
+- Notebook reads tomograms from the v5 output (falls back to Zenodo streaming), 4 CPU processes.
+- Regenerate notebook: `.venv/bin/python kaggle/jointfit/make_notebook.py`
+
+## Joint-fit results, intensity evidence (2026-12-15) → results/joint_isonet/
+- 8 reliable (003, 004, 007, 009, 011, 012, 013, 015), 4 uncertain (001, 002, 005, 010), 2 unreliable (006, 008).
+- Rescued vs free fit: 002 and 007, which had the wrong angle in the free fit.
+- Robustness (`joint_raw`, `joint_deconv`): reliable tomograms land within 1–7 nm of the IsoNet positions.
+
+## Multi-evidence design (agreed plan)
+- Evidence channels on a slab projection of the medium tomogram (z 0–50; the specimen sits in about z 0–40):
+  intensity, membrane (skimage `sato`, black ridges, sigmas 1/1.5/2), learned (Siamese CNN).
+- Fusion = mean of z-scored maps (`channels.fuse`). Position comes from the 2D fused map; 3D only polishes (±3 vox).
+- Global step: `--occupied-from` excludes candidates overlapping a placed footprint by >25%.
+- Fused-mode margin is in z units: `MIN_MARGIN_Z = 4.0`. **Chosen after seeing the data:** placed tomograms have
+  7.4–22.7, ts_008 has 2.1. Say this in the write-up.
+
+## 2D ablation → results/ablation/ablation_2d.csv
+Mean margin_z over the 12 placed tomograms: intensity_full 8.7, intensity_slab 12.0, membrane_slab 15.4,
+fused 17.7. Every channel finds the reference position for all 12. Slab alone helps; membrane helps more.
+
+## Fused-evidence joint fit (GitHub Actions, overnight 2026-12-15/16) → results/joint_fused_{isonet,raw,deconv}/
+- Same 8/4/2 split. Placed positions are within 12 nm of the intensity fit, except 005, which moved 56 nm.
+- The uncertain ones all fail on restart spread alone (5–59 nm; limit 1 voxel = 4 nm); margins are fine.
+- 006 → (y 961, x 145), 008 → (268, 133). The three reconstructions agree within 17–69 nm, and the two form a
+  left-hand column with 015 and 007, but their 3D NCC is weak (0.12 / 0.25), so they stay unreliable candidates.
+- Occupied-area exclusion doesn't change 006 or 008.
+
+## Medium → low (GitHub Actions `low-medium.yml`) → results/free_medium_to_low/
+- Low-mag ts_016: 982×1004×1004 at 140 Å. Free fit, all angles in 2° steps.
+- Result: angle 2.1°, scale 0.987, NCC 0.544, PSR 14.1, angle contrast 0.45, restart spread 0.02 vox (0.29 nm),
+  organiser SSIM 0.49. Overlay matches by eye.
+- High→low = `M_lm @ M_mh` (used in panel C of the summary figure).
+
+## Final outputs (2026-12-16)
+- `scripts/make_final_figure.py` → `results/final_summary_figure.png` (footprints, cross-reconstruction
+  agreement, three-magnification view).
+- Re-exported volumes from the fused fit → `results/joint_fused_isonet/aligned/` (2.2 GB MRC, local only;
+  `transforms.json` and `mosaic_preview.png` committed). In the mosaic, membranes run continuously across box edges.
+- `docs/slides_outline.md`.
+
+## Learned channel (Kaggle GPU, `kaggle/learned/`, notebook et-multiscale-learned)
+- `learned.py`: two small CNN encoders (8 ch, width 32, dilations 1/2/4/2), correlation over ±32 px offsets,
+  cross-entropy on the true offset, trained on our own reliable placements. Leave-one-out over the 12 placed
+  tomograms, then a final model scores 006 / 008.
+- The first attempt on a GitHub CPU runner hit the 340-min limit. Its log was empty because grep buffered the
+  piped output, so now logging is line-buffered and each fold writes `learned_channel.partial.csv`.
+- GPU budget: ≤3 h of the remaining ~4 h Kaggle quota; started ~10:57 on 2026-12-16, finished 12:01
+  (3772 s on cuda, about 63 GPU minutes). Outputs in `results/learned/`.
+- Training anchors were the 8 reliable tomograms: leave-one-out over those, and the final model scored the
+  4 uncertain ones plus 006/008 (none of these were in training). 2000 steps per fold.
+- Reference positions for scoring came from the intensity joint fit (`joint_isonet`), so the classical numbers
+  differ slightly from `ablation_2d.csv` (fused 17.8 here vs 17.7 there).
+- **Result:** the learned channel alone hits 12/12, but its mean margin is 6.6 z (intensity 12.0,
+  membrane 15.4). fused_all 17.5 vs fused_classical 17.8 → **no gain; not used in the final pipeline.**
+  The weakest folds were 002 (0.8), 007 (3.8) and 009 (3.9).
+- 006: every channel, learned included, picks (960, 145). 008: learned and membrane pick (267–268, 132–133);
+  intensity alone picks (318, 633). The learned margins there are only ~1 z (006: 7.0 vs 6.0;
+  008: 6.3 vs 5.4), so this is weak independent support, not confirmation.
+- Training accuracy reaches 1.00 on the anchors by step ~1000 (it memorises 8 tomograms). More data is the
+  obvious fix.
+
+## MIND + NGF (GitHub Actions `joint-fit-mind.yml`, run 49812744995, 2026-12-16) → results/joint_mind{,_ngf}_{isonet,raw,deconv}/
+- **MIND** (`channels.mind`, Heinrich 2012): 4 offsets (0, ±2), (±2, 0), Gaussian patch distance, exp(−D/V), each
+  channel standardised. `channel_map` averages the per-channel NCC maps. Added as a third fused channel.
+- **NGF** (`align.ngf_similarity`, Haber & Modersitzki 2006): mean (∇v·∇t)² / ((|∇v|²+ε_v²)(|∇t|²+ε_t²)),
+  ε² = 0.5·mean|∇|². Raw contrast is weak (0.124 at the match vs ~0.10 off target), so the 3D objective is
+  J = ½ z(NCC) + ½ z(NGF), z-scored against 16 off-target poses (in-plane shifts 6–20 vox) per tomogram and level.
+  Reported `ncc` stays plain NCC; `ngf_3d`, `objective` are extra columns.
+- Result, MIND alone: placements identical to the fused fit (0.0 nm); joint-fit mean margin 14.9 → 15.4 z.
+  The 2D comparison script (20 px exclusion) gives 17.8 → 22.6 z — a different margin definition, don't mix them.
+- Result, MIND + NGF: IsoNet labels still 8 / 4 / 2. Placements move 2–71 nm vs the NCC-only fit (005 most).
+  Worst cross-reconstruction shift, median (max): reliable 3.3 (6.9) → 1.6 (3.8) nm; uncertain 37 (61) → 8.9 (27);
+  unreliable 52 (69) → 34 (59). Raw: 7/6/1, deconv: 8/5/1.
+- **Adopted MIND + NGF as the default** (`run_joint_fit.py`: NGF weight 0.5 when `--evidence fused`).
+  Final results → `results/joint_mind_ngf_isonet/` (+ `aligned/`). The NCC-only `joint_fused_*` are kept for comparison.
+
+## Compute notes / gotchas
+- GitHub `workflow_dispatch` needs the workflow on the default branch → we trigger by pushing `.github/*.trigger` files.
+- Zenodo data is cached between runs with `actions/cache` (`zenodo-isonet-v1`).
+- Kaggle: notebook outputs mounted as input are readable only if the folders are flat (gcsfuse depth issue).
+- Large pushes over HTTPS need `git config http.postBuffer 157286400`.

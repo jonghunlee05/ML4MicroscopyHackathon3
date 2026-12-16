@@ -1,0 +1,123 @@
+# Slides outline: Multiscale registration for electron tomograms
+
+Challenge 1.6, ML4Microscopy Hackathon 3. Target: about 11 slides, 7–8 minutes.
+Each slide has a headline (the claim), the content, and the figure to use.
+
+---
+
+## 1. Title
+
+- **Placing 14 high-mag tomograms inside one medium-mag tomogram, automatically, with a reliability label on every result**
+- Name, challenge 1.6 (Rosalind Franklin Institute), link to the repo branch.
+- Figure: crop of panel A of `results/final_summary_figure.png`.
+
+## 2. The problem
+
+- **Each magnification sees a different scale of the same sample; we need them in one coordinate frame**
+- Low mag: 140 Å voxels, 14 µm field. Medium: 40 Å, 4.5 µm. High: 11 Å, 0.6 µm, 14 tomograms.
+- Hard parts:
+  - a 3.6× change in voxel size;
+  - a thin specimen slab in the medium tomogram (about z 0–40);
+  - the missing wedge;
+  - repetitive texture (membranes and vesicles look alike everywhere).
+- What the challenge asks for: automated registration, aligned 2D/3D outputs, and a measure of accuracy and reliability.
+- Figure: the three scales side by side, or panel C.
+
+## 3. Approach in one picture
+
+- **Search everywhere in 2D, refine in 3D, then check the answer from several sides**
+- The pipeline, as boxes and arrows:
+  1. Make the high-mag tomogram the same voxel size as the medium one.
+  2. Exhaustive FFT search over angle and position (masked NCC).
+  3. Depth sweep, then a 7-parameter 3D refinement (Powell) on z(NCC) + z(NGF).
+  4. Repeat the refinement from perturbed starting points to measure stability.
+- Why FFT: it scores every position at once, so it can't get stuck in a local optimum.
+- Figure: pipeline diagram.
+
+## 4. Idea 1: the tomograms share one geometry (joint fit)
+
+- **All high-mag tomograms came from the same microscope setup, so they share rotation and scale**
+- Free fits that are confident: rotation 1.07° ± 0.17°, scale 1.035 ± 0.003, from 7 fits. Estimated leave-one-out, so no tomogram's estimate uses its own fit.
+- Fixing these leaves only position to search, which is a much easier problem.
+- Result: 9/14 accepted with free fits → 12/14 placed with the joint fit. ts_002 and ts_007 were rescued.
+
+## 5. Idea 2: more than one kind of evidence
+
+- **Membranes are a cleaner signal than raw intensity, and combining them is best**
+- Evidence maps:
+  - intensity, on a projection through the specimen slab;
+  - membrane, from a ridge filter;
+  - MIND, a 4-channel local self-similarity descriptor (contrast-invariant);
+  - learned, from a small Siamese CNN trained on our own reliable placements (tested, not used).
+- Fusion: average of the z-scored maps.
+- How clearly the correct position wins (mean margin, in z-score units):
+
+  | Evidence | Mean margin |
+  |---|---|
+  | intensity, full volume | 8.7 |
+  | intensity, slab | 12.0 |
+  | membrane, slab | 15.4 |
+  | MIND, slab | 12.6 |
+  | intensity + membrane | 17.8 |
+  | intensity + membrane + MIND (used) | 22.6 |
+  | learned (held out) | 6.6 |
+
+- All 12 placed tomograms are found by every channel. Fusion makes the correct answer stand out more than twice as clearly as the baseline.
+- Say clearly: in the full joint fit MIND changes no placement (margin 14.9 → 15.4 z); the 22.6 comes from the 2D comparison script, which measures margin differently.
+- Figure: bar chart of the table above, with `results/ablation/check_006_008.png` as a backup slide.
+
+## 5b. Idea 2b: compare edge directions in 3D (NGF)
+
+- **Adding a gradient-direction term to the 3D objective halves the disagreement between reconstructions**
+- NGF = mean (∇v·∇t)² / ((|∇v|²+ε²)(|∇t|²+ε²)): 1 where edges are parallel, whatever the contrast.
+- Objective = ½ z(NCC) + ½ z(NGF); each term is z-scored against 16 deliberately wrong poses.
+- Worst cross-reconstruction shift, median: reliable 3.3 → 1.6 nm, uncertain 37 → 8.9 nm, unreliable 52 → 34 nm. Labels unchanged (8 / 4 / 2).
+- Figure: `docs/figures/poster_ngf_effect.png`.
+
+## 6. Idea 3: global layout (occupied-area exclusion)
+
+- **The same area is not imaged twice at high magnification**
+- A candidate position that overlaps an already-placed tomogram by more than 25% is ruled out.
+- Honest result: for this dataset it changes nothing. It is a safeguard for larger datasets.
+
+## 7. Results: where everything sits
+
+- **8 reliable, 4 uncertain, 2 unreliable, each with a stated reason**
+- Labels:
+  - reliable: NCC ≥ 0.2, a clear winning candidate, and repeated refinements agree within 1 voxel;
+  - uncertain: two of the three criteria hold, so the position is clear but its precision is lower;
+  - unreliable: the result is shown as a candidate only.
+- Figure: panel A of `results/final_summary_figure.png`.
+
+## 8. Accuracy: does the answer depend on the reconstruction?
+
+- **Run the same pipeline on raw, deconvolved and IsoNet reconstructions; reliable placements agree within 0.7–3.8 nm**
+- 3.8 nm is under one 4 nm medium-mag voxel. Uncertain placements disagree by 1.6–27 nm and unreliable ones by 10–59 nm, so the labels track real error.
+- Figure: panel B.
+
+## 9. All three magnifications
+
+- **Medium → low is an easy, confident fit, so high-mag positions chain through to the low-mag overview**
+- Medium → low: rotation 2.1°, scale 0.987, NCC 0.54, restart spread 0.3 nm.
+- Outputs:
+  - 4×4 transforms in voxel and physical (Å) units (`transforms.json`);
+  - each high-mag tomogram resampled into the medium frame, and the medium tomogram into each high frame (MRC);
+  - a mosaic volume with a label map.
+- Figure: panel C, plus a screenshot of the mosaic in a viewer.
+
+## 10. Limits and next steps
+
+- **What we can't claim yet**
+- ts_006 and ts_008 have candidate positions that the reconstructions agree on, and they fit the layout, but their 3D match is weak (NCC 0.12 and 0.25).
+- There is no ground truth. The accuracy evidence is self-consistency across reconstructions, not independent fiducials.
+- Learned channel: finds all 12 held-out positions, but its margins are weaker and it adds nothing to the fusion. It picks the same 006 and 008 candidates, but only by about 1 z.
+- Next steps:
+  - fiducial or manual spot-checks on a few tomograms;
+  - non-rigid refinement;
+  - running on more datasets so the learned channel has more training data.
+
+## Backup slides
+
+- The organiser's SSIM metric is unreliable for high↔medium (values are low even for correct placements), which is why we report our own measures.
+- Compute: everything runs on CPU through GitHub Actions and Kaggle; GPU was used only for the learned channel (63 minutes).
+- Reproduce: one command per step (see the README).
