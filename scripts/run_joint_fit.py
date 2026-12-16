@@ -85,6 +85,8 @@ def main() -> None:
                    help="multistart: several coarse Powell starts per candidate, and stability restarts that run "
                         "the same coarse-to-fine schedule as the fit")
     p.add_argument("--starts", type=int, default=6, help="starts per candidate with --optimizer multistart")
+    p.add_argument("--outside-penalty", action="store_true",
+                   help="count the part of the box outside the medium volume as no match in the 3D score")
     p.add_argument("--reference", help="results.json of another run (e.g. the IsoNet joint fit) to compare positions with")
     args = p.parse_args()
     if args.ngf_weight is None:
@@ -124,6 +126,7 @@ def main() -> None:
                                         channels=args.channels, ngf_weight=args.ngf_weight,
                                         wedge_tilt=args.wedge_tilt,
                                         n_starts=args.starts if args.optimizer == "multistart" else 1,
+                                        outside_penalty=args.outside_penalty,
                                         restart_continuation=args.optimizer == "multistart")
         d = res.to_dict()
         d["candidate_margin"] = d["extra"]["candidate_margin"]

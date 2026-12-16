@@ -208,3 +208,29 @@ def test_constrained_alignment_with_wedge_and_multistart():
     assert corner_distance(res.matrix, M_true, high.shape) < 1.0
     assert res.extra["n_starts"] == 3 and res.extra["ncc_wedge"] is not None
     assert res.stability_median_vox < 1.0
+
+
+def test_outside_penalty_scores_hanging_boxes_lower():
+    """With the outside counted as no match, a box hanging out of the volume scores below the
+    same box fully inside, and the constrained fit still recovers a known transform."""
+    from hackathon_alignment.align import _score, align_volumes_constrained, bandpass, downsample, standardize
+
+    low, high, M_true = make_synthetic_pair(seed=7, scale=0.275, angle_deg=0.0, tilt_deg=(0.0, 0.0),
+                                            center_low=(14.0, 70.0, 90.0))
+    tm = standardize(bandpass(downsample(high, np.full(3, 0.275)), 1.0, 10.0))
+    vol = standardize(bandpass(np.asarray(low, np.float32), 1.0, 10.0))
+    c = (np.asarray(tm.shape, float) - 1) / 2
+    A = np.eye(3)
+    t_true = M_true[:3, :3] @ ((np.asarray(high.shape) - 1) / 2) + M_true[:3, 3]
+    inside = _score(vol, tm, A, t_true, c, pad=True)
+    t_out = t_true.copy()
+    t_out[0] = 4.0  # ~70% of the box inside the volume, the rest above its top
+    assert _score(vol, tm, A, t_out, c, pad=True) < _score(vol, tm, A, t_out, c, pad=False)
+    assert _score(vol, tm, A, t_out, c, pad=True) < inside
+
+    prior = {"angle": 0.0, "tilt_y": 0.0, "tilt_x": 0.0, "rel_scale": 1.0}
+    res = align_volumes_constrained(low, high, 0.275, prior, n_restarts=2, verbose=False, evidence="fused",
+                                    channels=("intensity", "membrane", "mind"), ngf_weight=0.5,
+                                    outside_penalty=True)
+    assert corner_distance(res.matrix, M_true, high.shape) < 1.0
+    assert res.extra["outside_penalty"] and res.extra["inside_fraction"] > 0.99
