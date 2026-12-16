@@ -54,3 +54,24 @@ def fuse(maps: Sequence[NDArray], weights: Sequence[float] | None = None) -> NDA
     """Weighted mean of z-scored score maps (same shape)."""
     w = np.ones(len(maps)) if weights is None else np.asarray(weights, float)
     return sum(wi * zscore_map(m) for wi, m in zip(w, maps)) / w.sum()
+
+
+def evaluate_map(m: NDArray, radius: int, ref_yx: NDArray | None, exclude: float = 20.0, tol: float = 4.0) -> dict:
+    """How clearly a score map singles out a reference position.
+
+    best_y/x: best peak (low-mag px). With a reference: dist_px (best peak to reference),
+    z_true (reference peak, z-scored map), margin_z (reference peak minus best peak more than
+    `exclude` px away; > 0 = the reference wins).
+    """
+    z = zscore_map(m)
+    yy, xx = np.indices(z.shape)
+    zf = np.where(np.isfinite(z), z, -np.inf)
+    iy, ix = np.unravel_index(int(np.argmax(zf)), z.shape)
+    best = np.array([iy + radius, ix + radius], float)
+    out = {"best_y": best[0], "best_x": best[1]}
+    if ref_yx is None:
+        return out
+    d = np.hypot(yy + radius - ref_yx[0], xx + radius - ref_yx[1])
+    z_true = float(np.max(zf[d <= tol]))
+    z_other = float(np.max(zf[d > exclude]))
+    return out | {"dist_px": float(np.hypot(*(best - ref_yx))), "z_true": z_true, "margin_z": z_true - z_other}

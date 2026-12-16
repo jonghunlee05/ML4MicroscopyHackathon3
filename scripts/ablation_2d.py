@@ -23,24 +23,8 @@ from pathlib import Path
 import numpy as np
 
 from hackathon_alignment.align import coarse_search_2d, downsample, voxel_size_zyx
-from hackathon_alignment.channels import CHANNELS, fuse, project, zscore_map
+from hackathon_alignment.channels import CHANNELS, evaluate_map, fuse, project
 from hackathon_alignment.utils import get_mrc_stack
-
-
-def evaluate(m: np.ndarray, radius: int, ref_yx: np.ndarray | None, exclude: float, tol: float) -> dict:
-    z = zscore_map(m)
-    yy, xx = np.indices(z.shape)
-    zf = np.where(np.isfinite(z), z, -np.inf)
-    iy, ix = np.unravel_index(int(np.argmax(zf)), z.shape)
-    best = np.array([iy + radius, ix + radius], float)
-    out = {"best_y": best[0], "best_x": best[1]}
-    if ref_yx is None:
-        return out
-    d = np.hypot(yy + radius - ref_yx[0], xx + radius - ref_yx[1])
-    z_true = float(np.max(zf[d <= tol]))
-    z_other = float(np.max(zf[d > exclude]))
-    out |= {"dist_px": float(np.hypot(*(best - ref_yx))), "z_true": z_true, "margin_z": z_true - z_other}
-    return out
 
 
 def main() -> None:
@@ -82,7 +66,7 @@ def main() -> None:
         maps["fused_slab"] = fuse([maps["intensity_slab"], maps["membrane_slab"]])
         for key, m in maps.items():
             rows.append({"tomogram": name.split("_ts_")[1][:3], "reliability": r["reliability"], "channel": key,
-                         **evaluate(m, radius, ref if trusted else None, args.exclude, args.tol)})
+                         **evaluate_map(m, radius, ref if trusted else None, args.exclude, args.tol)})
         print(name, "done", flush=True)
 
     import pandas as pd
