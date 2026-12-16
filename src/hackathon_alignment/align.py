@@ -227,13 +227,83 @@ def _sample(vol: NDArray, A: NDArray, t: NDArray, c: NDArray, shape: Sequence[in
     )
 
 
-def _score(vol: NDArray, tmpl: NDArray, A: NDArray, t: NDArray, c: NDArray, min_overlap: float = 0.6) -> float:
+_GRAD_CACHE: dict[int, tuple] = {}
+
+
+def _grad(vol: NDArray) -> NDArray:
+    return np.stack(np.gradient(np.asarray(vol, np.float64)))
+
+
+def ngf_similarity(v: NDArray, tmpl: NDArray, valid: NDArray, eta: float = 0.5) -> float:
+    """Normalised gradient field agreement (Haber & Modersitzki 2006), in [0, 1]:
+
+    s = mean_p (grad v . grad t)^2 / ((|grad v|^2 + eps_v^2)(|grad t|^2 + eps_t^2)),
+    eps^2 = eta * mean |grad|^2, so weak (noise) gradients count less. Only edge orientation
+    matters, not brightness or contrast sign. Its off-target level is not fixed (shared
+    anisotropy of the two volumes, e.g. from the tilt geometry, raises it), so it is used in
+    units of its own off-target spread (see ``_calibrate``).
+    """
+    key = id(tmpl)
+    if key not in _GRAD_CACHE or _GRAD_CACHE[key][0] is not tmpl:
+        _GRAD_CACHE.clear()
+        _GRAD_CACHE[key] = (tmpl, _grad(tmpl))
+    gt = _GRAD_CACHE[key][1]
+    gv = _grad(np.where(np.isfinite(v), v, 0.0))
+    gt2, gv2 = (gt**2).sum(0)[valid], (gv**2).sum(0)[valid]
+    if gt2.size == 0:
+        return 0.0
+    dot = (gt * gv).sum(0)[valid]
+    return float(np.mean(dot**2 / ((gv2 + eta * gv2.mean() + 1e-12) * (gt2 + eta * gt2.mean() + 1e-12))))
+
+
+def score_terms(vol: NDArray, tmpl: NDArray, A: NDArray, t: NDArray, c: NDArray) -> dict[str, float]:
+    """NCC and NGF separately at one pose."""
+    from scipy.ndimage import binary_erosion
+
+    v = _sample(vol, A, t, c, tmpl.shape)
+    m = np.isfinite(v)
+    if m.mean() < 0.3:
+        return {"ncc": float("nan"), "ngf": float("nan")}
+    return {"ncc": ncc(v[m], tmpl[m]), "ngf": ngf_similarity(v, tmpl, binary_erosion(m, iterations=1))}
+
+
+def _calibrate(vol, tmpl, A, t, c, weight, rng, n: int = 16, rmin: float = 6.0, rmax: float = 20.0):
+    """Off-target mean and spread of NCC and NGF (poses shifted rmin-rmax voxels in-plane).
+
+    Returns the objective spec (w, mu_ncc, sd_ncc, mu_ngf, sd_ngf): the 3D objective is then
+    (1 - w) z_ncc + w z_ngf, both terms in units of their own off-target spread, like the 2D
+    evidence fusion.
+    """
+    vals = []
+    for _ in range(4 * n):
+        if len(vals) >= n:
+            break
+        r, phi = rng.uniform(rmin, rmax), rng.uniform(0, 2 * np.pi)
+        tt = score_terms(vol, tmpl, A, t + np.array([0.0, r * np.sin(phi), r * np.cos(phi)]), c)
+        if np.isfinite(tt["ncc"]):
+            vals.append((tt["ncc"], tt["ngf"]))
+    v = np.asarray(vals)
+    return (weight, v[:, 0].mean(), v[:, 0].std() + 1e-6, v[:, 1].mean(), v[:, 1].std() + 1e-6)
+
+
+def _score(vol: NDArray, tmpl: NDArray, A: NDArray, t: NDArray, c: NDArray, min_overlap: float = 0.6,
+           obj: tuple | None = None) -> float:
+    """3D objective: NCC, or with obj = (w, mu_n, sd_n, mu_g, sd_g) the z-scored mix
+    (1 - w) (NCC - mu_n) / sd_n + w (NGF - mu_g) / sd_g."""
     v = _sample(vol, A, t, c, tmpl.shape)
     m = np.isfinite(v)
     frac = float(m.mean())
     if frac < min_overlap:
-        return -1.0 + frac  # worse than any real correlation, but still slopes inwards
-    return ncc(v[m], tmpl[m])
+        # worse than any real score, but still slopes inwards
+        return (-1.0 if obj is None else -100.0) + frac
+    s = ncc(v[m], tmpl[m])
+    if obj is None:
+        return s
+    from scipy.ndimage import binary_erosion
+
+    w, mn, sn, mg, sg = obj
+    g = ngf_similarity(v, tmpl, binary_erosion(m, iterations=1))
+    return (1.0 - w) * (s - mn) / sn + w * (g - mg) / sg
 
 
 def _At(x: NDArray, F: NDArray, t0: NDArray) -> tuple[NDArray, NDArray]:
@@ -242,9 +312,9 @@ def _At(x: NDArray, F: NDArray, t0: NDArray) -> tuple[NDArray, NDArray]:
     return A, t0 + x[3:6]
 
 
-def _refine(vol, tmpl, c, x0, F, t0, bounds) -> tuple[NDArray, float]:
+def _refine(vol, tmpl, c, x0, F, t0, bounds, obj: tuple | None = None) -> tuple[NDArray, float]:
     res = minimize(
-        lambda x: -_score(vol, tmpl, *_At(x, F, t0), c),
+        lambda x: -_score(vol, tmpl, *_At(x, F, t0), c, obj=obj),
         x0,
         method="Powell",
         bounds=bounds,
@@ -392,14 +462,14 @@ def align_volumes(
     )
 
 
-def _stability(vol, tm, c, x, F, t0, bounds, n_restarts, rng) -> NDArray[np.float64]:
+def _stability(vol, tm, c, x, F, t0, bounds, n_restarts, rng, obj: tuple | None = None) -> NDArray[np.float64]:
     """Corner distances (low voxels) between the solution and refinements from perturbed starts."""
     A, t = _At(x, F, t0)
     lo, hi = [b[0] for b in bounds], [b[1] for b in bounds]
     dists = []
     for _ in range(n_restarts):
         x0 = x + np.r_[rng.uniform(-3, 3), rng.uniform(-2, 2, 2), rng.uniform(-2, 2, 3), rng.uniform(-2, 2)]
-        xr, _ = _refine(vol, tm, c, np.clip(x0, lo, hi), F, t0, bounds)
+        xr, _ = _refine(vol, tm, c, np.clip(x0, lo, hi), F, t0, bounds, obj)
         Ar, tr = _At(xr, F, t0)
         dists.append(corner_distance(homogeneous(Ar, tr - Ar @ c), homogeneous(A, t - A @ c), tm.shape))
     return np.asarray(dists) if dists else np.array([np.nan])
@@ -479,6 +549,8 @@ def align_volumes_constrained(
     polish_shift: float = 3.0,
     occupied_yx: Sequence[Sequence[float]] = (),
     max_overlap: float = 0.25,
+    channels: Sequence[str] = ("intensity", "membrane"),
+    ngf_weight: float = 0.0,
 ) -> AlignmentResult:
     """Register `high` into `low` with rotation and scale held near shared values.
 
@@ -498,6 +570,11 @@ def align_volumes_constrained(
     confidence. Positions whose footprint would overlap one of them by more than
     `max_overlap` (fraction of the area) are excluded: an area is not imaged twice at high
     magnification, because the first exposure damages it.
+
+    channels (fused only): which 2D evidence channels to fuse (see channels.CHANNELS; "mind"
+    is the MIND descriptor). ngf_weight: weight w of normalised gradient fields in the 3D
+    objective, (1 - w) z_NCC + w z_NGF, each term in units of its off-target spread for this
+    tomogram (0 = plain NCC). The reported ``ncc`` is always plain NCC.
     """
     log = print if verbose else (lambda *a, **k: None)
     scale = np.broadcast_to(np.asarray(scale_zyx, float), (3,)).copy()
@@ -514,15 +591,15 @@ def align_volumes_constrained(
     angles = a0 + np.arange(-angle_halfwidth, angle_halfwidth + 1e-9, angle_step)
     shift_yx = 10.0
     if evidence == "fused":
-        from hackathon_alignment.channels import fuse, intensity, membrane, project
+        from hackathon_alignment.channels import CHANNELS, channel_map, fuse, project
 
         L = project(low, slab)
         t2d = project(downsample(high, scale * prior["rel_scale"]))  # 2D template at the prior scale
-        ci = coarse_search_2d(intensity(L, highpass_sigma), intensity(t2d, highpass_sigma), angles, flip_yx=flip[1:])
-        cm = coarse_search_2d(membrane(L, highpass_sigma=highpass_sigma), membrane(t2d, highpass_sigma=highpass_sigma),
-                              angles, flip_yx=flip[1:])
-        fmap = fuse([ci["best_map"], cm["best_map"]])
-        r = ci["radius"]
+        chm = {ch: channel_map(CHANNELS[ch](L, highpass_sigma=highpass_sigma),
+                               CHANNELS[ch](t2d, highpass_sigma=highpass_sigma), angles, flip_yx=flip[1:])
+               for ch in channels}
+        fmap = fuse([cm["best_map"] for cm in chm.values()])
+        r = next(iter(chm.values()))["radius"]
         z = np.where(np.isfinite(fmap), fmap, -np.inf)
         if len(occupied_yx):
             side = float(t2d.shape[1])  # footprint side, low-mag px
@@ -568,8 +645,9 @@ def align_volumes_constrained(
         zs = np.arange(0, vol0.shape[0], 1.0)
         zsc = [_score(vol0, tm_levels[0], A0, np.array([z, *(cyx - origin[1:])]), c) for z in zs]
         t0 = np.array([zs[int(np.argmax(zsc))], *(cyx - origin[1:])])
-        x, sc = _refine(vol0, tm_levels[0], c, x, F, t0, bounds)
-        cands.append(dict(score=sc, x=x, t0=t0, origin=origin, crop=crop, coarse=pk, vol0=vol0))
+        obj0 = _calibrate(vol0, tm_levels[0], A0, t0, c, ngf_weight, rng) if ngf_weight > 0 else None
+        x, sc = _refine(vol0, tm_levels[0], c, x, F, t0, bounds, obj0)
+        cands.append(dict(score=sc, obj=obj0, x=x, t0=t0, origin=origin, crop=crop, coarse=pk, vol0=vol0))
         log(f"  candidate (y,x) {cyx.round(0)} coarse {pk['score']:.3f} -> 3D NCC {sc:.3f}")
     cands.sort(key=lambda d: -d["score"])
 
@@ -577,7 +655,9 @@ def align_volumes_constrained(
         cd["vol"], cd["fine"] = cd["vol0"], cd["score"]
         for sm, tm in zip(smoothing[1:], tm_levels[1:]):
             cd["vol"] = standardize(bandpass(cd["crop"], sm, highpass_sigma))
-            cd["x"], cd["fine"] = _refine(cd["vol"], tm, c, cd["x"], F, cd["t0"], bounds)
+            Ac, tc = _At(cd["x"], F, cd["t0"])
+            cd["obj"] = _calibrate(cd["vol"], tm, Ac, tc, c, ngf_weight, rng) if ngf_weight > 0 else None
+            cd["x"], cd["fine"] = _refine(cd["vol"], tm, c, cd["x"], F, cd["t0"], bounds, cd["obj"])
     finalists = sorted(cands[:n_finalists], key=lambda d: -d["fine"])
     best = finalists[0]
     margin = best["fine"] - finalists[1]["fine"] if len(finalists) > 1 else float("nan")
@@ -586,13 +666,15 @@ def align_volumes_constrained(
 
     A, t = _At(best["x"], F, best["t0"])
     M = homogeneous(A, t + best["origin"] - A @ c) @ np.diag([*scale, 1.0])
-    dists = _stability(best["vol"], tm_levels[-1], c, best["x"], F, best["t0"], bounds, n_restarts, rng)
+    dists = _stability(best["vol"], tm_levels[-1], c, best["x"], F, best["t0"], bounds, n_restarts, rng, best["obj"])
+    terms = score_terms(best["vol"], tm_levels[-1], A, best["t0"] + best["x"][3:6], c)
     log(f"  best: angles {best['x'][:3].round(2)}, scale {np.exp(best['x'][6] / 100):.4f}, "
-        f"NCC {best['fine']:.3f}, margin {margin:.3f}, stability median {np.median(dists):.2f} vox")
+        f"NCC {terms['ncc']:.3f}, NGF {terms['ngf']:.3f}, margin {margin:.3f}, "
+        f"stability median {np.median(dists):.2f} vox")
 
     return AlignmentResult(
         matrix=M,
-        ncc=best["fine"],
+        ncc=terms["ncc"],
         in_plane_angle_deg=float(best["x"][0] % 360),
         tilt_y_deg=float(best["x"][1]),
         tilt_x_deg=float(best["x"][2]),
@@ -609,6 +691,11 @@ def align_volumes_constrained(
             "candidate_margin": float(margin),
             "margin_units": "z" if evidence == "fused" else "ncc",
             "evidence": evidence,
+            "channels": list(channels) if evidence == "fused" else None,
+            "ngf_weight": ngf_weight,
+            "ngf_3d": terms["ngf"],
+            "objective": best["fine"],
+            "objective_calibration": list(best["obj"]) if best["obj"] is not None else None,
             "evidence_candidates": ([{"center_yx": e["center_yx"].tolist(), "z": e["score"]} for e in ev]
                                     if evidence == "fused" else None),
             "prior": {k: prior[k] for k in ("angle", "tilt_y", "tilt_x", "rel_scale")},

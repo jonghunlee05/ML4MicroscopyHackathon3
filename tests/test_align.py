@@ -138,3 +138,45 @@ def test_occupied_area_excludes_position():
     blocked = align_volumes_constrained(low, high, 0.275, prior, n_restarts=0, verbose=False, evidence="fused",
                                         occupied_yx=[true_yx])
     assert corner_distance(blocked.matrix, M_true, high.shape) > 5.0
+
+
+def test_mind_descriptor_is_contrast_invariant():
+    """MIND describes local structure: the same image with inverted, rescaled contrast gives the same descriptor."""
+    from scipy.ndimage import gaussian_filter
+
+    from hackathon_alignment.channels import mind
+
+    img = gaussian_filter(np.random.default_rng(0).normal(size=(96, 96)), 2)
+    a, b = mind(img), mind(-3.0 * img + 7.0)
+    assert a.shape == (4, 96, 96)
+    assert np.corrcoef(a.ravel(), b.ravel())[0, 1] > 0.99
+
+
+def test_ngf_peaks_at_true_pose():
+    """NGF agreement is highest where the volumes line up, and ignores the contrast sign."""
+    from scipy.ndimage import gaussian_filter
+
+    from hackathon_alignment.align import _sample, ngf_similarity
+
+    vol = gaussian_filter(np.random.default_rng(1).normal(size=(24, 64, 64)), 1.5)
+    tmpl = -vol[4:20, 16:48, 16:48]  # inverted contrast
+    c = (np.asarray(tmpl.shape, float) - 1) / 2
+    A, t = np.eye(3), np.array([4.0, 16.0, 16.0]) + c
+    valid = np.ones(tmpl.shape, bool)
+    s = [ngf_similarity(_sample(vol, A, t + np.array([0, 0, dx]), c, tmpl.shape), tmpl, valid) for dx in (0, 2, 5)]
+    assert s[0] > s[1] > s[2] and s[0] > 2 * s[2]
+    perfect = ngf_similarity(_sample(vol, A, t, c, tmpl.shape), tmpl, valid, eta=0.0)
+    assert perfect > 0.99  # without the noise floor, parallel gradients score 1
+
+
+def test_constrained_alignment_with_mind_and_ngf():
+    """The joint fit with the MIND channel and the NCC + NGF objective still recovers a known transform."""
+    from hackathon_alignment.align import align_volumes_constrained
+
+    low, high, M_true = make_synthetic_pair(seed=5, scale=0.275 * 1.03, angle_deg=1.0, tilt_deg=(0.5, -0.5),
+                                            center_low=(22.0, 95.0, 60.0))
+    prior = {"angle": 1.0, "tilt_y": 0.0, "tilt_x": 0.0, "rel_scale": 1.03}
+    res = align_volumes_constrained(low, high, 0.275, prior, n_restarts=0, verbose=False, evidence="fused",
+                                    channels=("intensity", "membrane", "mind"), ngf_weight=0.5)
+    assert corner_distance(res.matrix, M_true, high.shape) < 1.0
+    assert res.extra["objective_calibration"] is not None and np.isfinite(res.extra["ngf_3d"])

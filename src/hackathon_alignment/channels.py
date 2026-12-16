@@ -7,6 +7,11 @@ from several channels can be fused (``fuse``).
 * intensity: band-passed projection (what the pipeline used so far)
 * membrane:  ridge filter for thin dark sheets (membranes), which survive the change of scale
              better than raw texture
+* mind:      MIND descriptor (Heinrich et al. 2012): for each pixel, how similar its patch is to the
+             patches one offset away in 4 directions, normalised by the local variance. It encodes
+             local structure, not brightness, so contrast differences between the two
+             magnifications (and between reconstructions) matter less. Multi-channel (4, H, W):
+             use ``channel_map``, which averages the per-channel NCC maps.
 """
 
 from __future__ import annotations
@@ -41,7 +46,40 @@ def membrane(img2d: NDArray, sigmas: Sequence[float] = (1.0, 1.5, 2.0), highpass
     return standardize(sato(img, sigmas=sigmas, black_ridges=True))
 
 
-CHANNELS = {"intensity": intensity, "membrane": membrane}
+def mind(img2d: NDArray, offset: int = 2, sigma: float = 1.0, highpass_sigma: float = 10.0) -> NDArray[np.float32]:
+    """MIND descriptor, shape (4, H, W): MIND(p, r) = exp(-D(p, r) / V(p)), with
+    D(p, r) = Gaussian-weighted patch SSD between p and p + r, V(p) = mean_r D(p, r),
+    r in {(0, +d), (+d, 0), (0, -d), (-d, 0)}. Each channel is then standardised.
+
+    The directions are tied to the image axes, so this is meant for a search with the
+    in-plane angle already known to a few degrees (as in the joint fit).
+    """
+    from scipy.ndimage import gaussian_filter
+
+    img = np.asarray(bandpass(img2d, 0.5, highpass_sigma), np.float64)
+    offs = [(0, offset), (offset, 0), (0, -offset), (-offset, 0)]
+    D = np.stack([gaussian_filter((img - np.roll(img, (-dy, -dx), axis=(0, 1))) ** 2, sigma) for dy, dx in offs])
+    V = D.mean(axis=0)
+    mv = float(V.mean())
+    V = np.clip(V, 1e-3 * mv, 1e3 * mv)
+    M = np.exp(-D / V)
+    M /= M.max(axis=0, keepdims=True)
+    return np.stack([standardize(m) for m in M]).astype(np.float32)
+
+
+CHANNELS = {"intensity": intensity, "membrane": membrane, "mind": mind}
+
+
+def channel_map(low_ch: NDArray, tmpl_ch: NDArray, angles, flip_yx: tuple[int, int] = (1, 1)) -> dict:
+    """coarse_search_2d for a single- (H, W) or multi-channel (K, H, W) representation.
+
+    Multi-channel: the per-channel NCC maps are averaged (best over angles per channel)."""
+    from hackathon_alignment.align import coarse_search_2d
+
+    if np.ndim(low_ch) == 2:
+        return coarse_search_2d(low_ch, tmpl_ch, angles, flip_yx=flip_yx)
+    res = [coarse_search_2d(lc, tc, angles, flip_yx=flip_yx) for lc, tc in zip(low_ch, tmpl_ch)]
+    return res[0] | {"best_map": np.mean([r["best_map"] for r in res], axis=0)}
 
 
 def zscore_map(m: NDArray) -> NDArray[np.float64]:

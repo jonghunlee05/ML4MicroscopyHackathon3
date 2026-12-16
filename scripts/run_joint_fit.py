@@ -74,6 +74,10 @@ def main() -> None:
     p.add_argument("--slab", type=int, nargs=2, default=None, help="low-mag z range for the 2D evidence")
     p.add_argument("--occupied-from", help="results.json whose reliable/uncertain tomograms mark occupied areas "
                    "(fused evidence only; each tomogram ignores its own entry)")
+    p.add_argument("--channels", nargs="+", default=["intensity", "membrane"],
+                   help="2D evidence channels to fuse (fused evidence only): intensity membrane mind")
+    p.add_argument("--ngf-weight", type=float, default=0.0,
+                   help="weight w of normalised gradient fields in the 3D objective (1-w) NCC + w NGF")
     p.add_argument("--reference", help="results.json of another run (e.g. the IsoNet joint fit) to compare positions with")
     args = p.parse_args()
 
@@ -107,9 +111,11 @@ def main() -> None:
         res = align_volumes_constrained(low, high, voxel_size_zyx(hp) / v_low, prior,
                                         n_candidates=args.candidates, n_restarts=args.restarts,
                                         low_voxel_size_nm=nm, evidence=args.evidence,
-                                        slab=tuple(args.slab) if args.slab else None, occupied_yx=occupied)
+                                        slab=tuple(args.slab) if args.slab else None, occupied_yx=occupied,
+                                        channels=args.channels, ngf_weight=args.ngf_weight)
         d = res.to_dict()
         d["candidate_margin"] = d["extra"]["candidate_margin"]
+        d["ngf_3d"] = d["extra"].get("ngf_3d")
         d["high_path"], d["low_path"], d["seconds"] = hp, args.low, round(time.time() - t0, 1)
         fk = same_tomogram(name, free)
         if fk:
@@ -131,7 +137,7 @@ def main() -> None:
                                  f"{d['candidate_margin']:.3f}  [{d['reliability']}]")
         results[name] = d
         rows.append({"name": name} | {k: d.get(k) for k in (
-            "reliability", "ncc", "candidate_margin", "stability_median_nm", "converged_fraction",
+            "reliability", "ncc", "ngf_3d", "candidate_margin", "stability_median_nm", "converged_fraction",
             "organiser_ssim", "free_vs_joint_nm", "free_was_confident", "vs_reference_nm",
             "reference_reliability", "in_plane_angle_deg",
             "tilt_y_deg", "tilt_x_deg", "relative_scale", "seconds")})

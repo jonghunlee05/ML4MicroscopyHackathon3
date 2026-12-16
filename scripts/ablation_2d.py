@@ -22,8 +22,8 @@ from pathlib import Path
 
 import numpy as np
 
-from hackathon_alignment.align import coarse_search_2d, downsample, voxel_size_zyx
-from hackathon_alignment.channels import CHANNELS, evaluate_map, fuse, project
+from hackathon_alignment.align import downsample, voxel_size_zyx
+from hackathon_alignment.channels import CHANNELS, channel_map, evaluate_map, fuse, project
 from hackathon_alignment.utils import get_mrc_stack
 
 
@@ -61,9 +61,11 @@ def main() -> None:
 
         maps = {}
         for (src, ch), img in low_ch.items():
-            cs = coarse_search_2d(img, CHANNELS[ch](t2d), angles)
+            cs = channel_map(img, CHANNELS[ch](t2d), angles)
             maps[f"{ch}_{src}"], radius = cs["best_map"], cs["radius"]
         maps["fused_slab"] = fuse([maps["intensity_slab"], maps["membrane_slab"]])
+        maps["fused3_slab"] = fuse([maps["intensity_slab"], maps["membrane_slab"], maps["mind_slab"]])
+        maps["int_mind_slab"] = fuse([maps["intensity_slab"], maps["mind_slab"]])
         for key, m in maps.items():
             rows.append({"tomogram": name.split("_ts_")[1][:3], "reliability": r["reliability"], "channel": key,
                          **evaluate_map(m, radius, ref if trusted else None, args.exclude, args.tol)})
