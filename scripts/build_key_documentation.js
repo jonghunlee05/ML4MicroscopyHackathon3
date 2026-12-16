@@ -333,7 +333,7 @@ add(...table("Registrations produced (one command, no manual input).", ["Registr
    ["High → low (chained)", "14", "product of the two transforms"]],
   [0.2, 0.12, 0.68]));
 add(new Paragraph({ heading: HeadingLevel.HEADING_2, children: [new TextRun("5.2 Aligned 2D and 3D outputs")] }));
-add(...figPair(FIG + "footprints.png", 1240, 1240, 2.9, REPO + "results/low_frame/mosaic_preview.png", 1815, 649, 6.3,
+add(...figPair(FIG + "footprints.png", 1240, 1240, 2.55, REPO + "results/low_frame/mosaic_preview.png", 1815, 649, 5.55,
   "Left: where every high-mag tomogram lies in the medium tomogram (green solid reliable, amber dashed uncertain, red dotted unreliable). Right: all three magnifications in the low-mag frame: low mag alone, medium and high mag pasted in, footprints."));
 add(...table("Files.", ["File", "Content"],
   [["transforms.json", "4×4 matrices, high → medium and high → low, in voxel and Å units, with labels"],
@@ -341,6 +341,8 @@ add(...table("Files.", ["File", "Content"],
    ["mosaic.mrc, labels.mrc", "medium slab with all placements pasted in, and which tomogram each voxel came from"],
    ["low_frame/", "low-mag crop with the medium and 14 high-mag tomograms resampled into it, mosaic, transforms"]],
   [0.25, 0.75]));
+add(...fig(K + "placement3d.png", 2550, 1088, "The same placements in 3D. Left: each high-mag tomogram as a box inside the medium specimen slab (depth stretched ×3). Right: the depth range each box covers. Boxes that extend past depth 0 hang partly outside the medium volume; the depth of ts_005 and ts_010 is the open question.", 6.3));
+add(...fig(K + "orthoslices.png", 2550, 952, "3D check for ts_003: a top cut and two side cuts through the high-mag tomogram (left) and through the medium tomogram resampled with the fitted 3D transform (middle). In the checkerboard (right) membranes run straight across tiles in all three directions, so the depth and tilt fit, not only the 2D position.", 6.3));
 add(new Paragraph({ heading: HeadingLevel.HEADING_2, children: [new TextRun("5.3 Quantitative accuracy and reliability")] }));
 add(P("Every tomogram gets a label and three numbers (NCC, margin, restart spread). Accuracy is measured two ways: by rerunning the whole pipeline on two independently processed reconstructions of the same data, and on synthetic tomograms where the right answer is known. Both are in Section 6."));
 
