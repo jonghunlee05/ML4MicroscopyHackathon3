@@ -1,6 +1,6 @@
 # Slides outline: Multiscale registration for electron tomograms
 
-Challenge 1.6, ML4Microscopy Hackathon 3. Target: about 10 slides, 7–8 minutes.
+Challenge 1.6, ML4Microscopy Hackathon 3. Target: about 11 slides, 7–8 minutes.
 Each slide has a headline (the claim), the content, and the figure to use.
 
 ---
@@ -29,7 +29,7 @@ Each slide has a headline (the claim), the content, and the figure to use.
 - The pipeline, as boxes and arrows:
   1. Make the high-mag tomogram the same voxel size as the medium one.
   2. Exhaustive FFT search over angle and position (masked NCC).
-  3. Depth sweep, then a 7-parameter 3D refinement (Powell).
+  3. Depth sweep, then a 7-parameter 3D refinement (Powell) on z(NCC) + z(NGF).
   4. Repeat the refinement from perturbed starting points to measure stability.
 - Why FFT: it scores every position at once, so it can't get stuck in a local optimum.
 - Figure: pipeline diagram.
@@ -47,7 +47,8 @@ Each slide has a headline (the claim), the content, and the figure to use.
 - Evidence maps:
   - intensity, on a projection through the specimen slab;
   - membrane, from a ridge filter;
-  - learned, from a small Siamese CNN trained on our own reliable placements.
+  - MIND, a 4-channel local self-similarity descriptor (contrast-invariant);
+  - learned, from a small Siamese CNN trained on our own reliable placements (tested, not used).
 - Fusion: average of the z-scored maps.
 - How clearly the correct position wins (mean margin, in z-score units):
 
@@ -56,12 +57,22 @@ Each slide has a headline (the claim), the content, and the figure to use.
   | intensity, full volume | 8.7 |
   | intensity, slab | 12.0 |
   | membrane, slab | 15.4 |
-  | fused | 17.7 |
+  | MIND, slab | 12.6 |
+  | intensity + membrane | 17.8 |
+  | intensity + membrane + MIND (used) | 22.6 |
   | learned (held out) | 6.6 |
-  | fused + learned | 17.5 (no gain) |
 
-- All 12 placed tomograms are found by every channel. Fusion makes the correct answer stand out about twice as clearly as the baseline.
+- All 12 placed tomograms are found by every channel. Fusion makes the correct answer stand out more than twice as clearly as the baseline.
+- Say clearly: in the full joint fit MIND changes no placement (margin 14.9 → 15.4 z); the 22.6 comes from the 2D comparison script, which measures margin differently.
 - Figure: bar chart of the table above, with `results/ablation/check_006_008.png` as a backup slide.
+
+## 5b. Idea 2b: compare edge directions in 3D (NGF)
+
+- **Adding a gradient-direction term to the 3D objective halves the disagreement between reconstructions**
+- NGF = mean (∇v·∇t)² / ((|∇v|²+ε²)(|∇t|²+ε²)): 1 where edges are parallel, whatever the contrast.
+- Objective = ½ z(NCC) + ½ z(NGF); each term is z-scored against 16 deliberately wrong poses.
+- Worst cross-reconstruction shift, median: reliable 3.3 → 1.6 nm, uncertain 37 → 8.9 nm, unreliable 52 → 34 nm. Labels unchanged (8 / 4 / 2).
+- Figure: `docs/figures/poster_ngf_effect.png`.
 
 ## 6. Idea 3: global layout (occupied-area exclusion)
 
@@ -80,8 +91,8 @@ Each slide has a headline (the claim), the content, and the figure to use.
 
 ## 8. Accuracy: does the answer depend on the reconstruction?
 
-- **Run the same pipeline on raw, deconvolved and IsoNet reconstructions; reliable placements agree within 1–7 nm**
-- 7 nm is under 2 medium-mag voxels. Uncertain and unreliable placements disagree by tens of nm, so the labels track real error.
+- **Run the same pipeline on raw, deconvolved and IsoNet reconstructions; reliable placements agree within 0.7–3.8 nm**
+- 3.8 nm is under one 4 nm medium-mag voxel. Uncertain placements disagree by 1.6–27 nm and unreliable ones by 10–59 nm, so the labels track real error.
 - Figure: panel B.
 
 ## 9. All three magnifications

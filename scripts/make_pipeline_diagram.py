@@ -38,12 +38,12 @@ def pipeline():
     box(ax, 3.0, 4.4, 2.3, 1.1, "Resample", "scale s₀ = 11/40\nanti-alias blur")
     box(ax, 3.0, 2.6, 2.3, 1.1, "Slab projection", "sum z 0–50\nband-pass filter")
     # evidence
-    box(ax, 6.0, 3.5, 2.4, 1.1, "2D evidence maps", "intensity · membrane\n(· learned CNN)", fc="#fde3d6", ec=ORANGE)
+    box(ax, 6.0, 3.5, 2.4, 1.1, "2D evidence maps", "intensity · membrane\n· MIND", fc="#fde3d6", ec=ORANGE)
     box(ax, 6.0, 1.8, 2.4, 1.1, "Fuse + pick", "mean of z-scores\nbest peak, margin", fc="#fde3d6", ec=ORANGE)
     # joint prior
     box(ax, 6.0, 5.1, 2.4, 0.95, "Shared geometry prior", "rotation 1.07°, scale ×1.035", fc="#dbe9fa", ec=BLUE)
     # 3D
-    box(ax, 9.1, 3.5, 2.6, 1.1, "3D refinement", "7 parameters, Powell\nmax NCC, ±3 vox polish")
+    box(ax, 9.1, 3.5, 2.6, 1.1, "3D refinement", "7 parameters, Powell\nmax z(NCC)+z(NGF), ±3 vox")
     box(ax, 9.1, 1.8, 2.6, 1.1, "Stability restarts", "4 perturbed starts\ncorner distance")
     box(ax, 9.1, 0.15, 2.6, 1.1, "Reliability label", "NCC · margin · stability\nreliable / uncertain / unreliable", fc="#e2f5e5", ec="#0aac23")
     # global

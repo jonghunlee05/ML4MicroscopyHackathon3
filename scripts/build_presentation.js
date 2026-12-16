@@ -89,7 +89,7 @@ async function icon(name, color) {
   s = pres.addSlide({ masterName: "Content", sectionTitle: "Method" });
   s.addText("Search everywhere in 2D, refine in 3D, then check it", { placeholder: "title" });
   s.addImage({ path: FIG + "pipeline.png", x: 0.75, y: 1.15, w: 8.5, h: 8.5 * 1014 / 2055, objectName: "Pipeline" });
-  s.addNotes("The 2D step uses FFT-based masked normalised cross-correlation, so every position is scored at once and nothing depends on a starting guess. 3D refinement is a 7-parameter Powell optimisation: in-plane angle, two tilts, 3D shift, scale. Every result is restarted from perturbed starts to measure stability.");
+  s.addNotes("The 2D step uses FFT-based masked normalised cross-correlation, so every position is scored at once and nothing depends on a starting guess. 3D refinement is a 7-parameter Powell optimisation (in-plane angle, two tilts, 3D shift, scale) of z(NCC) + z(NGF). Every result is restarted from perturbed starts to measure stability.");
 
   // 4 search
   s = pres.addSlide({ masterName: "Content", sectionTitle: "Method" });
@@ -112,53 +112,61 @@ async function icon(name, color) {
 
   // 6 evidence
   s = pres.addSlide({ masterName: "Content", sectionTitle: "Method" });
-  s.addText("Idea 2: membranes beat raw intensity; both is best", { placeholder: "title" });
+  s.addText("Idea 2: structure beats raw intensity; fusing is best", { placeholder: "title" });
   s.addImage({ path: FIG + "membrane.png", x: 0.5, y: 1.3, w: 4.7, h: 4.7 * 831 / 1713, objectName: "Membrane filter" });
-  T(s, "Sato ridge filter keeps the thin dark lines. Maps are z-scored and averaged; the 2D winner decides the position, 3D only polishes ±3 voxels.", { x: 0.5, y: 3.75, w: 4.7, h: 0.9, fontSize: 13, color: C.accent6 });
-  s.addChart(pres.charts.BAR, [{ name: "Mean margin (z)", labels: ["Intensity, whole volume", "Intensity, specimen slab", "Membrane, slab", "Fused (used)"], values: [8.7, 12.0, 15.4, 17.7] }], {
+  T(s, "Membrane: Sato ridge filter. MIND: local self-similarity, blind to contrast. Maps are z-scored and averaged; the 2D winner decides the position.", { x: 0.5, y: 3.75, w: 4.7, h: 0.9, fontSize: 13, color: C.accent6 });
+  s.addChart(pres.charts.BAR, [{ name: "Mean margin (z)", labels: ["Intensity, whole volume", "Intensity, slab", "Membrane, slab", "MIND, slab", "Intensity + membrane", "+ MIND (used)"], values: [8.7, 12.0, 15.4, 12.6, 17.8, 22.6] }], {
     x: 5.5, y: 1.2, w: 4.1, h: 3.3, barDir: "bar", objectName: "Margin chart",
-    chartColors: ["C2C2C2", "C2C2C2", "C2C2C2", HEX.accent1],
+    chartColors: ["C2C2C2", "C2C2C2", "C2C2C2", "C2C2C2", "C2C2C2", HEX.accent1],
     showTitle: true, title: "How clearly the right spot wins (z)", titleFontSize: 12, titleColor: HEX.dk2, titleFontFace: "+mn-lt",
     showValue: true, dataLabelPosition: "outEnd", dataLabelFontSize: 12, dataLabelColor: HEX.dk1, dataLabelFontFace: "+mn-lt", dataLabelFormatCode: "0.0",
     catAxisLabelColor: HEX.accent6, catAxisLabelFontSize: 11, catAxisLabelFontFace: "+mn-lt", catAxisOrientation: "maxMin",
     valAxisHidden: true, valGridLine: { style: "none" }, catGridLine: { style: "none" }, showLegend: false, barGapWidthPct: 40,
   });
   s.addShape(pres.shapes.ROUNDED_RECTANGLE, { x: 5.5, y: 4.6, w: 4.1, h: 0.45, fill: { color: C.background2 }, line: { type: "none" }, rectRadius: 0.08, objectName: "Learned tile" });
-  T(s, [{ text: "Learned CNN channel: ", options: { bold: true, color: C.text2 } }, { text: "all 12 found; margin 6.6; no gain fused", options: { color: C.accent6 } }], { x: 5.65, y: 4.6, w: 3.9, h: 0.45, fontSize: 12, valign: "middle" });
-  s.addNotes("Margin = how many standard deviations the winning position stands above the best competitor elsewhere, averaged over the 12 placed tomograms. Every channel finds the same position for all 12; fusion roughly doubles the margin over the baseline. Learned channel: Siamese CNN trained on the 8 reliable placements, tested only on tomograms it never saw. It finds all 12 but with mean margin 6.6, and fused with the others gives 17.5 vs 17.8, so we do not use it. It memorises 8 training tomograms; more data is the fix.");
+  T(s, [{ text: "Learned CNN channel: ", options: { bold: true, color: C.text2 } }, { text: "all 12 found, margin 6.6; not used", options: { color: C.accent6 } }], { x: 5.65, y: 4.6, w: 3.9, h: 0.45, fontSize: 12, valign: "middle" });
+  s.addNotes("Margin = how many standard deviations the winning position stands above the best competitor elsewhere, averaged over the 12 placed tomograms. Every channel finds the same position for all 12; fusion more than doubles the margin over the baseline. Be honest: this is the 2D comparison script (competitors more than 20 px away). In the full joint fit MIND changes no placement and moves the mean margin only from 14.9 to 15.4 z. Learned channel: Siamese CNN trained on the 8 reliable placements, tested only on tomograms it never saw. It finds all 12 but with mean margin 6.6, and fused with the others gives 17.5 vs 17.8, so we do not use it. It memorises 8 training tomograms; more data is the fix.");
+
+  // 6b NGF
+  s = pres.addSlide({ masterName: "Content", sectionTitle: "Method" });
+  s.addText("Idea 3: compare edge directions in 3D (NGF)", { placeholder: "title" });
+  s.addImage({ path: FIG + "poster_ngf_effect.png", x: 0.5, y: 1.1, w: 9.0, h: 9.0 * 1010 / 2578, objectName: "NGF effect" });
+  T(s, [{ text: "3D objective = ½ z(NCC) + ½ z(NGF). ", options: { bold: true, color: C.text2 } }, { text: "NGF is 1 where edges are parallel, whatever the contrast; both terms are z-scored against 16 wrong poses.", options: { color: C.accent6 } }],
+    { x: 0.5, y: 4.7, w: 9.0, h: 0.5, fontSize: 13 });
+  s.addNotes("Normalised gradient fields, Haber and Modersitzki 2006. Mean of (grad v · grad t)^2 over (|grad v|^2 + eps^2)(|grad t|^2 + eps^2). Weak in raw units (0.124 at the match vs about 0.10 off target), so we z-score each term against 16 deliberately shifted poses. Effect: median worst disagreement between IsoNet, raw and deconvolved placements drops from 3.3 to 1.6 nm for reliable, 37 to 8.9 nm for uncertain. Labels unchanged at 8/4/2. Reported NCC is still plain NCC.");
 
   // 7 results
   pres.addSection({ title: "Results" });
   s = pres.addSlide({ masterName: "Content", sectionTitle: "Results" });
   s.addText("8 reliable, 4 uncertain, 2 unreliable", { placeholder: "title" });
   s.addImage({ path: FIG + "footprints.png", x: 0.5, y: 1.15, w: 4.1, h: 4.1, objectName: "Footprints" });
-  const leg = [[HEX.accent3, "solid", "8 reliable", "NCC ≥ 0.2, margin ≥ 4 z, restarts agree ≤ 1 voxel"], [HEX.accent4, "dash", "4 uncertain", "position clear, but restarts spread 5–59 nm"], [HEX.accent5, "sysDot", "2 unreliable", "weak 3D match: candidate only"]];
+  const leg = [[HEX.accent3, "solid", "8 reliable", "NCC ≥ 0.2, margin ≥ 4 z, restarts agree ≤ 1 voxel"], [HEX.accent4, "dash", "4 uncertain", "position clear, but restarts spread 8–16 nm"], [HEX.accent5, "sysDot", "2 unreliable", "weak 3D match: candidate only"]];
   leg.forEach(([col, dash, h, t], k) => {
     const y = 1.35 + k * 1.15;
     s.addShape(pres.shapes.RECTANGLE, { x: 5.0, y: y + 0.1, w: 0.55, h: 0.55, fill: { type: "none" }, line: { color: col, width: 3, dashType: dash }, objectName: "Legend " + h });
     T(s, [{ text: h, options: { bold: true, fontSize: 17, color: C.text2, breakLine: true } }, { text: t, options: { fontSize: 13, color: C.accent6 } }], { x: 5.8, y, w: 3.7, h: 0.8, valign: "middle" });
   });
   T(s, "Labels: all three criteria = reliable; two = uncertain; fewer = unreliable.", { x: 5.0, y: 4.75, w: 4.5, h: 0.4, fontSize: 12, color: C.accent6 });
-  s.addNotes("Be upfront: the 4.0 z margin threshold was chosen after seeing the data. Placed tomograms have 7.4–22.7, ts_008 has 2.1.");
+  s.addNotes("Be upfront: the 4.0 z margin threshold was chosen after seeing the data. Placed tomograms have 7.1–19.1, ts_008 has 2.8.");
 
   // 8 accuracy
-  const dist = { "001": ["uncertain", 9.1], "002": ["uncertain", 27.4], "003": ["reliable", 3.7], "004": ["reliable", 3.4], "005": ["uncertain", 60.8], "006": ["unreliable", 69.2], "007": ["reliable", 0.8], "008": ["unreliable", 33.8], "009": ["reliable", 2.8], "010": ["uncertain", 47.3], "011": ["reliable", 3.2], "012": ["reliable", 4.1], "013": ["reliable", 2.3], "015": ["reliable", 6.9] };
+  const dist = { "001": ["uncertain", 6.1], "002": ["uncertain", 11.6], "003": ["reliable", 3.5], "004": ["reliable", 0.7], "005": ["uncertain", 1.6], "006": ["unreliable", 58.7], "007": ["reliable", 3.2], "008": ["unreliable", 9.6], "009": ["reliable", 3.8], "010": ["uncertain", 26.9], "011": ["reliable", 1.7], "012": ["reliable", 1.1], "013": ["reliable", 1.6], "015": ["reliable", 1.4] };
   const order = Object.keys(dist).sort((a, b) => dist[a][1] - dist[b][1]);
   const series = ["reliable", "uncertain", "unreliable"].map((lab) => ({ name: lab, labels: order, values: order.map((t) => (dist[t][0] === lab ? dist[t][1] : 0)) }));
   s = pres.addSlide({ masterName: "Content", sectionTitle: "Results" });
-  s.addText("Re-runs on other reconstructions agree within 1–7 nm", { placeholder: "title" });
+  s.addText("Re-runs on other reconstructions agree within 4 nm", { placeholder: "title" });
   s.addChart(pres.charts.BAR, series, {
     x: 0.5, y: 1.15, w: 6.0, h: 4.05, barDir: "col", barGrouping: "stacked", objectName: "Agreement chart",
     chartColors: [HEX.accent3, HEX.accent4, HEX.accent5],
     showTitle: true, title: "Worst corner displacement vs IsoNet result (nm)", titleFontSize: 12, titleColor: HEX.dk2, titleFontFace: "+mn-lt",
     catAxisLabelColor: HEX.accent6, catAxisLabelFontSize: 11, catAxisLabelFontFace: "+mn-lt",
-    valAxisLabelColor: HEX.accent6, valAxisLabelFontSize: 11, valAxisLabelFontFace: "+mn-lt", valAxisMaxVal: 70,
+    valAxisLabelColor: HEX.accent6, valAxisLabelFontSize: 11, valAxisLabelFontFace: "+mn-lt", valAxisMaxVal: 60,
     valGridLine: { color: "E7E7E7", size: 0.75 }, catGridLine: { style: "none" },
     showLegend: true, legendPos: "t", legendFontSize: 12, legendColor: HEX.accent6, legendFontFace: "+mn-lt", barGapWidthPct: 40,
   });
-  T(s, "< 2 voxels", { x: 6.9, y: 1.45, w: 2.7, h: 0.8, fontSize: 38, bold: true, color: C.accent3, fontFace: THEME.headFontFace });
-  T(s, "Reliable: 0.8–6.9 nm. The medium-mag voxel is 4 nm.", { x: 6.9, y: 2.3, w: 2.6, h: 0.8, fontSize: 14, color: C.text2 });
-  T(s, "Uncertain and unreliable: 9–69 nm, so the labels track real error.", { x: 6.9, y: 3.25, w: 2.6, h: 0.8, fontSize: 14, color: C.accent6 });
+  T(s, "< 1 voxel", { x: 6.9, y: 1.45, w: 2.7, h: 0.8, fontSize: 38, bold: true, color: C.accent3, fontFace: THEME.headFontFace });
+  T(s, "Reliable: 0.7–3.8 nm. The medium-mag voxel is 4 nm.", { x: 6.9, y: 2.3, w: 2.6, h: 0.8, fontSize: 14, color: C.text2 });
+  T(s, "Uncertain 1.6–27 nm, unreliable 10–59 nm: labels track error as a group.", { x: 6.9, y: 3.25, w: 2.6, h: 0.8, fontSize: 14, color: C.accent6 });
   T(s, "Precision, not ground truth: a shared bias would not show.", { x: 6.9, y: 4.2, w: 2.6, h: 0.8, fontSize: 12, italic: true, color: C.accent6 });
   s.addNotes("Raw, deconvolved and IsoNet are independent processings of the same tilt series. The whole pipeline is rerun on each and we compare the worst-corner displacement of the placed box.");
 
@@ -200,7 +208,7 @@ async function icon(name, color) {
   s.addText("Backup: compute and reproducibility", { placeholder: "title" });
   await iconRow(s, "MdCloudDownload", "Streaming data", "Zenodo archives read on the fly and stopped early: 7.3 GB of 72 GB.", 0.5, 1.3, 8.3);
   await iconRow(s, "MdMemory", "CPU for everything but the CNN", "GitHub Actions and Kaggle; joint fit ~3–5 min per tomogram. CNN: 63 GPU minutes.", 0.5, 2.2, 8.3);
-  await iconRow(s, "MdCode", "One command per step", "Free fit, joint fit, export, medium → low; 9 unit tests (see README).", 0.5, 3.1, 8.3);
+  await iconRow(s, "MdCode", "One command per step", "Free fit, joint fit, export, medium → low; 12 unit tests (see README).", 0.5, 3.1, 8.3);
   await iconRow(s, "MdVerified", "Clean-copy check passed", "Fresh clone + new environment: 9/9 tests pass; ts_003 reproduced to 0.000 nm.", 0.5, 4.0, 8.3);
 
   await pres.writeFile({ fileName: OUT });

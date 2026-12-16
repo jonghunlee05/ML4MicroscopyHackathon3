@@ -69,7 +69,7 @@ def workflow():
         ("1  Get the data", ["fetch_zenodo.py", "stream .tar.zst, stop early", "7.3 GB read of 72 GB", "44 tomograms, ~28 min"], "#f2f4f6"),
         ("2  Free fit", ["run_alignment.py", "every angle 0–360°, 2° steps", "2D FFT search → 3D refine", "14 tomograms, ~2 h CPU"], "#f2f4f6"),
         ("3  Shared geometry", ["shared_parameters()", "median of 7 confident fits", "leave-one-out per tomogram", "θ = 1.07°,  ρ = 1.035"], "#dbe9fa"),
-        ("4  Joint fit (fused)", ["run_joint_fit.py --evidence fused", "intensity + membrane, slab z 0–50", "2D decides, 3D polishes ±3 vox", "~3–5 min per tomogram"], "#fde3d6"),
+        ("4  Joint fit (fused)", ["run_joint_fit.py --evidence fused", "int + membrane + MIND, slab z 0–50", "3D: z(NCC) + z(NGF), ±3 vox", "~4 min per tomogram"], "#fde3d6"),
     ]
     row2 = [
         ("8  Report", ["make_final_figure.py", "summary figure, overlays", "README, write-up, slides"], "#f2f4f6"),
@@ -88,9 +88,9 @@ def workflow():
     arrow(ax, (xs[3] + W / 2, 5.6), (xs[3] + W / 2, 4.5), rad=0.0)
     # side studies (feed the choice of evidence in step 4)
     bw = 3.4
-    side = [("Side study: evidence ablation", ["ablation_2d.py — margin per channel", "intensity 8.7 → slab 12.0", "membrane 15.4 → fused 17.7"], "#fff7ec", ORANGE),
+    side = [("Side study: evidence ablation", ["ablation_2d.py — margin per channel", "intensity 8.7 → slab 12.0", "membrane 15.4 → fused 17.8"], "#fff7ec", ORANGE),
             ("Side study: learned channel", ["learned_channel.py — Siamese CNN", "Kaggle GPU 63 min; margin 6.6", "no gain when fused → not used"], "#fff7ec", ORANGE),
-            ("New: MIND + NGF", ["MIND 2D channel: fused 22.6 z", "NGF term in 3D objective", "full runs on GitHub (pending)"], "#e2f5e5", "#0aac23"),
+            ("Adopted: MIND + NGF", ["MIND: same placements, +0.5 z", "NGF: reconstructions agree", "reliable worst 6.9 → 3.8 nm"], "#e2f5e5", "#0aac23"),
             ("Compute", ["GitHub Actions + Kaggle (CPU)", "Kaggle GPU only for the CNN", "laptop: figures, tests (12 pass)"], "#f2f4f6", "#c2c2c2")]
     for i, (t, ln, fc, ec) in enumerate(side):
         box(ax, 0.3 + i * (bw + 0.27), 0.35, bw, 1.75, t, ln, fc=fc, ec=ec, fs=10.5)
@@ -395,7 +395,7 @@ def labels(fused):
         ax.add_patch(FancyBboxPatch((0.2, y), 9.6, 1.35, boxstyle="round,pad=0.02,rounding_size=0.1", fc="white", ec=col, lw=2.5))
         ax.text(0.5, y + 0.67, lab, fontsize=13, fontweight="bold", color=INK, va="center")
         ax.text(3.6, y + 0.67, txt, fontsize=12, color=INK2, va="center")
-    ax.text(0.2, 0.6, "The 4 z threshold was chosen after seeing the data\n(placed: 7.4–22.7 z; ts_008: 2.1 z).", fontsize=10, color=INK2, style="italic", va="center")
+    ax.text(0.2, 0.6, "The 4 z threshold was chosen after seeing the data\n(placed: 7.1–19.1 z; ts_008: 2.8 z).", fontsize=10, color=INK2, style="italic", va="center")
     save(fig, "poster_labels.png")
 
 
@@ -423,7 +423,7 @@ def crossrec(fused, raw, dec):
     ax.set_title("Same pipeline on independently processed reconstructions: how far does each placement move?", loc="left", fontsize=12)
     ax.legend(frameon=False, loc="upper left", fontsize=10.5)
     ax.grid(axis="y", color=GRID)
-    fig.text(0.01, -0.05, "reliable 0.8–6.9 nm  ·  uncertain 9–61 nm  ·  unreliable 34–69 nm   →   the label tracks real error"
+    fig.text(0.01, -0.05, "reliable 0.7–3.8 nm (all ≤ 1 voxel)  ·  uncertain 1.6–27 nm  ·  unreliable 9.6–59 nm"
              "   (precision, not ground truth)", fontsize=12.5, va="top")
     save(fig, "poster_crossrec.png")
 
@@ -516,7 +516,7 @@ def mind_ngf(med, high, r003, abl_csv):
         a.text(t[k] + 0.3, i, f"{t[k]:.1f}", va="center", fontsize=11)
     a.set_xlim(0, 27)
     a.set_xlabel("mean margin Δ (z), 12 placed tomograms, slab z 0–50")
-    a.set_title("2D: adding MIND widens the margin (all 12 still found)", loc="left", fontsize=12)
+    a.set_title("2D comparison script: MIND widens the margin (all 12 found)", loc="left", fontsize=12)
 
     # NGF vs NCC around the solution (ts_003)
     hp = None
@@ -551,6 +551,36 @@ def mind_ngf(med, high, r003, abl_csv):
     save(fig, "poster_mind_ngf.png")
 
 
+def ngf_effect(old, new):
+    """Worst-case cross-reconstruction shift per tomogram, before (intensity + membrane, NCC) and after (MIND + NGF)."""
+    from hackathon_alignment.align import corner_distance
+
+    def worst(v, t):
+        return max(corner_distance(np.asarray(v["isonet"][t]["matrix"]), np.asarray(v[k][t]["matrix"]), HIGH_SHAPE) * 4
+                   for k in ("raw", "deconv"))
+    lab = {t: new["isonet"][t]["reliability"] for t in new["isonet"]}
+    order = sorted(lab, key=lambda t: (["reliable", "uncertain", "unreliable"].index(lab[t]), worst(new, t)))
+    fig, ax = plt.subplots(figsize=(14, 4.8))
+    for i, t in enumerate(order):
+        a, b = worst(old, t), worst(new, t)
+        col = STATUS[lab[t]][0]
+        ax.annotate("", xy=(i, b), xytext=(i, a), arrowprops=dict(arrowstyle="-|>", color=col, lw=2.2, alpha=0.85))
+        ax.scatter(i, a, s=60, color="white", edgecolor="#9aa3ab", lw=1.8, zorder=3, label="before (intensity + membrane, NCC)" if i == 0 else None)
+        ax.scatter(i, b, s=80, color=col, edgecolor="white", zorder=4, label="after (+ MIND, NCC + NGF)" if i == 0 else None)
+    ax.axhspan(0.1, 4, color="#e2f5e5", zorder=0)
+    ax.text(len(order) - 0.6, 3.3, "≤ 1 medium-mag voxel (4 nm)", ha="right", fontsize=10.5, color="#0a7a1a")
+    ax.set_yscale("log")
+    ax.set_ylim(0.2, 120)
+    ax.set_xticks(range(len(order)), [f"{t}\n{lab[t][:5]}" for t in order], fontsize=9.5)
+    ax.set_ylabel("worst shift, raw or deconvolved vs IsoNet (nm, log)")
+    ax.set_title("Adding NGF to the 3D score: the independently processed reconstructions agree much better", loc="left", fontsize=12)
+    ax.legend(frameon=False, loc="upper left", fontsize=10.5)
+    ax.grid(axis="y", color=GRID)
+    fig.text(0.01, -0.05, "median worst shift:  reliable 3.3 → 1.6 nm  ·  uncertain 37 → 8.9 nm  ·  unreliable 52 → 34 nm"
+             "   (MIND alone changes nothing; NGF does the work)", fontsize=12.5, va="top")
+    save(fig, "poster_ngf_effect.png")
+
+
 def main():
     p = argparse.ArgumentParser()
     p.add_argument("--medium", required=True)
@@ -559,10 +589,10 @@ def main():
     OUT.mkdir(parents=True, exist_ok=True)
     from hackathon_alignment.utils import get_mrc_stack
 
-    fused = load("results/joint_fused_isonet")
-    raw, dec = load("results/joint_fused_raw"), load("results/joint_fused_deconv")
+    fused = load("results/joint_mind_ngf_isonet")
+    raw, dec = load("results/joint_mind_ngf_raw"), load("results/joint_mind_ngf_deconv")
     free = load("results/v5_free_isonet")
-    shared = json.loads(Path("results/joint_fused_isonet/shared_parameters.json").read_text())
+    shared = json.loads(Path("results/joint_mind_ngf_isonet/shared_parameters.json").read_text())
     med = np.asarray(get_mrc_stack(a.medium), np.float32)
     high = np.asarray(get_mrc_stack(str(next(Path(a.high_dir).glob("*ts_003_*.mrc")))), np.float32)
 
@@ -578,6 +608,8 @@ def main():
     learned()
     occupied()
     mind_ngf(med, high, fused["003"], "results/ablation/ablation_2d_mind.csv")
+    ngf_effect({"isonet": load("results/joint_fused_isonet"), "raw": load("results/joint_fused_raw"),
+                "deconv": load("results/joint_fused_deconv")}, {"isonet": fused, "raw": raw, "deconv": dec})
 
 
 if __name__ == "__main__":

@@ -7,8 +7,8 @@ C  all three magnifications: medium-mag footprint in the low-mag tomogram, high-
 
 Example:
     python scripts/make_final_figure.py --medium medium.mrc \
-        --fused results/joint_fused_isonet --raw results/joint_fused_raw \
-        --deconv results/joint_fused_deconv --low-medium results/free_medium_to_low \
+        --fused results/joint_mind_ngf_isonet --raw results/joint_mind_ngf_raw \
+        --deconv results/joint_mind_ngf_deconv --low-medium results/free_medium_to_low \
         --out results/final_summary_figure.png
 """
 
@@ -190,7 +190,7 @@ def main() -> None:
 
     fig.text(0.125, 0.965, f"High → medium: shared rotation {sp['angle']:.2f}° ± {sp['angle_sd']:.2f}°, relative scale "
              f"{sp['rel_scale']:.3f} ± {sp['rel_scale_sd']:.3f} (from {len(sp['used'])} confident fits); positions from fused "
-             f"intensity + membrane evidence, refined in 3D", fontsize=10.5, color=INK_2)
+             f"intensity + membrane + MIND evidence, refined in 3D on NCC + NGF", fontsize=10.5, color=INK_2)
     fig.savefig(args.out, dpi=120, bbox_inches="tight", facecolor="white")
     print("wrote", args.out)
 

@@ -142,12 +142,12 @@ async function icon(name, color) {
 
   // 7. trick 2
   s = pres.addSlide({ masterName: "Content", sectionTitle: "How it works" });
-  s.addText("Trick 2: look at the outlines", { placeholder: "title" });
+  s.addText("Trick 2: look at outlines and local patterns", { placeholder: "title" });
   s.addImage({ path: FIG + "membrane.png", x: 0.5, y: 1.35, w: 5.0, h: 5.0 * 831 / 1713, objectName: "Membrane filter" });
-  s.addText("Cell membranes are thin lines. A filter that keeps only lines makes the match clearer.", { x: 0.5, y: 4.0, w: 5.0, h: 0.8, fontSize: 14, color: C.accent6, margin: 0, isTextBox: true });
-  s.addChart(pres.charts.BAR, [{ name: "How clearly the right spot wins", labels: ["Raw image", "Raw, cell layer only", "Outlines only", "Both combined"], values: [8.7, 12.0, 15.4, 17.7] }], {
+  s.addText("Membranes are thin lines: a filter keeps only lines. A local-pattern code ignores brightness. Both make the match clearer.", { x: 0.5, y: 4.0, w: 5.0, h: 0.8, fontSize: 14, color: C.accent6, margin: 0, isTextBox: true });
+  s.addChart(pres.charts.BAR, [{ name: "How clearly the right spot wins", labels: ["Raw image", "Raw, cell layer only", "Outlines only", "Local patterns only", "Raw + outlines", "All three (used)"], values: [8.7, 12.0, 15.4, 12.6, 17.8, 22.6] }], {
     x: 5.8, y: 1.2, w: 3.8, h: 3.7, barDir: "bar", objectName: "Margin chart",
-    chartColors: ["C2C2C2", "C2C2C2", "C2C2C2", HEX.accent1],
+    chartColors: ["C2C2C2", "C2C2C2", "C2C2C2", "C2C2C2", "C2C2C2", HEX.accent1],
     showTitle: true, title: "How clearly the right spot wins", titleFontSize: 13, titleColor: HEX.dk2, titleFontFace: "+mn-lt",
     showValue: true, dataLabelPosition: "outEnd", dataLabelFontSize: 12, dataLabelColor: HEX.dk1, dataLabelFontFace: "+mn-lt",
     catAxisLabelColor: HEX.accent6, catAxisLabelFontSize: 12, catAxisLabelFontFace: "+mn-lt", catAxisOrientation: "maxMin",
@@ -169,7 +169,7 @@ async function icon(name, color) {
   });
 
   // 9. trust
-  const dist = { "001": ["uncertain", 9.1], "002": ["uncertain", 27.4], "003": ["reliable", 3.7], "004": ["reliable", 3.4], "005": ["uncertain", 60.8], "006": ["unreliable", 69.2], "007": ["reliable", 0.8], "008": ["unreliable", 33.8], "009": ["reliable", 2.8], "010": ["uncertain", 47.3], "011": ["reliable", 3.2], "012": ["reliable", 4.1], "013": ["reliable", 2.3], "015": ["reliable", 6.9] };
+  const dist = { "001": ["uncertain", 6.1], "002": ["uncertain", 11.6], "003": ["reliable", 3.5], "004": ["reliable", 0.7], "005": ["uncertain", 1.6], "006": ["unreliable", 58.7], "007": ["reliable", 3.2], "008": ["unreliable", 9.6], "009": ["reliable", 3.8], "010": ["uncertain", 26.9], "011": ["reliable", 1.7], "012": ["reliable", 1.1], "013": ["reliable", 1.6], "015": ["reliable", 1.4] };
   const order = Object.keys(dist).sort((a, b) => dist[a][1] - dist[b][1]);
   const series = ["reliable", "uncertain", "unreliable"].map((lab) => ({ name: lab === "unreliable" ? "not trusted yet" : lab, labels: order, values: order.map((t) => (dist[t][0] === lab ? dist[t][1] : 0)) }));
   s = pres.addSlide({ masterName: "Content", sectionTitle: "Results" });
@@ -179,13 +179,13 @@ async function icon(name, color) {
     chartColors: [HEX.accent3, HEX.accent4, HEX.accent5],
     showTitle: true, title: "How far the answer moves (nm) · tomograms sorted", titleFontSize: 13, titleColor: HEX.dk2, titleFontFace: "+mn-lt",
     catAxisLabelColor: HEX.accent6, catAxisLabelFontSize: 11, catAxisLabelFontFace: "+mn-lt",
-    valAxisLabelColor: HEX.accent6, valAxisLabelFontSize: 11, valAxisLabelFontFace: "+mn-lt", valAxisMaxVal: 70,
+    valAxisLabelColor: HEX.accent6, valAxisLabelFontSize: 11, valAxisLabelFontFace: "+mn-lt", valAxisMaxVal: 60,
     valGridLine: { color: "E7E7E7", size: 0.75 }, catGridLine: { style: "none" },
     showLegend: true, legendPos: "t", legendFontSize: 12, legendColor: HEX.accent6, legendFontFace: "+mn-lt", barGapWidthPct: 40,
   });
-  s.addText("< 7 nm", { x: 6.9, y: 1.5, w: 2.6, h: 0.9, fontSize: 44, bold: true, color: C.accent3, fontFace: THEME.headFontFace, margin: 0, isTextBox: true });
-  s.addText("is how far any reliable placement moves. That is about the thickness of a cell membrane.", { x: 6.9, y: 2.4, w: 2.6, h: 1.2, fontSize: 14, color: C.text2, margin: 0, isTextBox: true });
-  s.addText("The uncertain and untrusted ones move 10–70 nm, so the labels match the real error.", { x: 6.9, y: 3.7, w: 2.6, h: 1.2, fontSize: 14, color: C.accent6, margin: 0, isTextBox: true });
+  s.addText("< 4 nm", { x: 6.9, y: 1.5, w: 2.6, h: 0.9, fontSize: 44, bold: true, color: C.accent3, fontFace: THEME.headFontFace, margin: 0, isTextBox: true });
+  s.addText("is how far any reliable placement moves: under one pixel of the medium image.", { x: 6.9, y: 2.4, w: 2.6, h: 1.2, fontSize: 14, color: C.text2, margin: 0, isTextBox: true });
+  s.addText("Others move up to 59 nm. Comparing edge directions in 3D halved these shifts.", { x: 6.9, y: 3.7, w: 2.6, h: 1.2, fontSize: 14, color: C.accent6, margin: 0, isTextBox: true });
 
   // 10. seam
   s = pres.addSlide({ masterName: "Content", sectionTitle: "Results" });

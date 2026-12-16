@@ -162,6 +162,21 @@ fused 17.7. Every channel finds the reference position for all 12. Slab alone he
 - Training accuracy reaches 1.00 on the anchors by step ~1000 (it memorises 8 tomograms). More data is the
   obvious fix.
 
+## MIND + NGF (GitHub Actions `joint-fit-mind.yml`, run 49812744995, 2026-12-16) → results/joint_mind{,_ngf}_{isonet,raw,deconv}/
+- **MIND** (`channels.mind`, Heinrich 2012): 4 offsets (0, ±2), (±2, 0), Gaussian patch distance, exp(−D/V), each
+  channel standardised. `channel_map` averages the per-channel NCC maps. Added as a third fused channel.
+- **NGF** (`align.ngf_similarity`, Haber & Modersitzki 2006): mean (∇v·∇t)² / ((|∇v|²+ε_v²)(|∇t|²+ε_t²)),
+  ε² = 0.5·mean|∇|². Raw contrast is weak (0.124 at the match vs ~0.10 off target), so the 3D objective is
+  J = ½ z(NCC) + ½ z(NGF), z-scored against 16 off-target poses (in-plane shifts 6–20 vox) per tomogram and level.
+  Reported `ncc` stays plain NCC; `ngf_3d`, `objective` are extra columns.
+- Result, MIND alone: placements identical to the fused fit (0.0 nm); joint-fit mean margin 14.9 → 15.4 z.
+  The 2D comparison script (20 px exclusion) gives 17.8 → 22.6 z — a different margin definition, don't mix them.
+- Result, MIND + NGF: IsoNet labels still 8 / 4 / 2. Placements move 2–71 nm vs the NCC-only fit (005 most).
+  Worst cross-reconstruction shift, median (max): reliable 3.3 (6.9) → 1.6 (3.8) nm; uncertain 37 (61) → 8.9 (27);
+  unreliable 52 (69) → 34 (59). Raw: 7/6/1, deconv: 8/5/1.
+- **Adopted MIND + NGF as the default** (`run_joint_fit.py`: NGF weight 0.5 when `--evidence fused`).
+  Final results → `results/joint_mind_ngf_isonet/` (+ `aligned/`). The NCC-only `joint_fused_*` are kept for comparison.
+
 ## Compute notes / gotchas
 - GitHub `workflow_dispatch` needs the workflow on the default branch → we trigger by pushing `.github/*.trigger` files.
 - Zenodo data is cached between runs with `actions/cache` (`zenodo-isonet-v1`).

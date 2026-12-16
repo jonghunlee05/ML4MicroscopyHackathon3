@@ -160,12 +160,12 @@ const u = r("u");
 add(
   new Paragraph({ heading: HeadingLevel.TITLE, children: [new TextRun("Multiscale Registration of Electron Tomograms")] }),
   new Paragraph({ spacing: { after: 160 }, children: [txt("Key documentation: methods, figures and the end-to-end workflow · ML4Microscopy Hackathon 3, challenge 1.6 · 16 December 2026", { italics: true, color: "5C5C5C" })] }),
-  stats([["14 → 1", "high-mag tomograms registered into one medium-mag tomogram"], ["12 / 14", "placed: 8 reliable, 4 uncertain"], ["0.8–6.9 nm", "reliable placements, worst-corner shift between reconstructions"], ["4 nm", "one medium-mag voxel (the accuracy yardstick)"], ["3 levels", "high → medium → low chained into one frame"]]),
+  stats([["14 → 1", "high-mag tomograms registered into one medium-mag tomogram"], ["12 / 14", "placed: 8 reliable, 4 uncertain"], ["0.7–3.8 nm", "reliable placements, worst-corner shift between reconstructions"], ["4 nm", "one medium-mag voxel (the accuracy yardstick)"], ["3 levels", "high → medium → low chained into one frame"]]),
   ...fig(REPO + "results/final_summary_figure.png", 1864, 1142, "Summary. Left: all placements on the medium-mag slab, coloured by label. Middle: reliability evidence per tomogram. Right: cross-reconstruction agreement and the medium → low registration.", 5.4),
   callout("The idea in four lines", [
     "1.  Search position in 2D first: FFT template matching over every position, on several evidence channels (intensity, membranes, MIND), fused as z-scores.",
     "2.  Hold rotation and scale near values shared by the whole set: all 14 high-mag tomograms were taken with the same microscope settings (joint fit, leave-one-out).",
-    "3.  Polish the pose in 3D (7 parameters) and test it: how well it correlates, how unique the position is, and whether perturbed restarts return to it.",
+    "3.  Polish the pose in 3D (7 parameters, on NCC + NGF) and test it: how well it correlates, how unique the position is, and whether perturbed restarts return to it.",
     "4.  Label each result reliable / uncertain / unreliable and check the labels against a full re-run on independently processed reconstructions.",
   ], "EEF3F8")
 );
@@ -176,7 +176,7 @@ add(...fig(FIG + "poster_workflow.png", 2365, 1302, "The pipeline. Steps 1–8 r
 add(twoCol("Commands (from the repository root)", [
   note([txt("python scripts/fetch_zenodo.py --sets medium_isonet high_isonet --out data", { font: "Consolas", size: 17 })]),
   note([txt("python scripts/run_alignment.py --low <medium.mrc> --high \"data/high_isonet/*.mrc\" --out results/v5_free_isonet", { font: "Consolas", size: 17 })]),
-  note([txt("python scripts/run_joint_fit.py --low <medium.mrc> --high \"data/high_isonet/*.mrc\" --free-results results/v5_free_isonet/results.json --evidence fused --slab 0 50 --out results/joint_fused_isonet", { font: "Consolas", size: 17 })]),
+  note([txt("python scripts/run_joint_fit.py --low <medium.mrc> --high \"data/high_isonet/*.mrc\" --free-results results/v5_free_isonet/results.json --evidence fused --slab 0 50 --out results/joint_mind_ngf_isonet", { font: "Consolas", size: 17 })]),
   note([txt("python scripts/export_aligned.py ...   ·   python scripts/make_final_figure.py", { font: "Consolas", size: 17 })]),
 ], "Where the time goes", [
   kv("Data", "streamed .tar.zst, stops once the needed files are read (7.3 of 41 GB)"),
@@ -254,14 +254,14 @@ add(twoCol("Equations", [
   eqc([r("S"), par(u), r(" = "), frac("1", "K"), sum("k=1", "K", frac([sub("S", "k"), par(u), r(" − "), sub("μ", "k")], sub("σ", "k")))]),
   eqc([r("Δ = S"), par(sub(r("u"), "1")), r(" − "), op("max", [r("‖u − "), sub(r("u"), "1"), r("‖ > r")], [r("S"), par(u)])]),
   note(["(15) z-score each channel map S_k (mean μ_k, spread σ_k) and average; (16) margin Δ: the best position against the best competitor at least one template radius r away. Δ is the main reliability signal."]),
-], "Ablation (mean Δ over 12 placed tomograms)", [
+], "2D comparison script (mean Δ over 12 placed, 20 px exclusion)", [
   ...table("Evidence channels compared.", ["Channel", "Mean Δ (z)"],
-    [["intensity, whole volume", "8.7"], ["intensity, slab z 0–50", "12.0"], ["membrane, slab", "15.4"], ["MIND, slab (new)", "12.6"], ["intensity + membrane (used)", "17.8"], ["intensity + membrane + MIND (new)", "22.6"]],
-    [0.75, 0.25], ["", "", "", GREEN, AMBER, GREEN], Math.round(W * 0.38) - 300),
+    [["intensity, whole volume", "8.7"], ["intensity, slab z 0–50", "12.0"], ["membrane, slab", "15.4"], ["MIND, slab", "12.6"], ["intensity + membrane", "17.8"], ["intensity + membrane + MIND (used)", "22.6"]],
+    [0.75, 0.25], ["", "", "", "", "", GREEN], Math.round(W * 0.38) - 300),
 ]));
 
 // ---- Panel 7: MIND + NGF
-add(panel("7. New: MIND descriptor (2D) and normalised gradient fields (3D)", "Two evidence terms that ignore brightness and contrast and keep only structure."));
+add(panel("7. MIND descriptor (2D) and normalised gradient fields (3D)", "Two evidence terms that ignore brightness and contrast and keep only structure. Both are in the final pipeline."));
 add(...fig(FIG + "poster_mind_ngf.png", 2874, 1513, "Top: the four MIND channels for a real slab crop. Bottom left: MIND raises the fused 2D margin from 17.8 to 22.6 z. Bottom right: NGF, like NCC, peaks at the solution (ts_003, shift along x).", 6.0));
 add(twoCol("Equations", [
   eqc([r("D"), par("p, r"), r(" = "), sub("G", "σ"), r(" ∗ "), sup(par([r("f"), par("p"), r(" − f"), par("p + r")]), "2"), r(",   V"), par("p"), r(" = "), frac("1", "4"), sum("r", null, [r("D"), par("p, r")])]),
@@ -269,12 +269,13 @@ add(twoCol("Equations", [
   eqc([r("NGF = "), op("mean", "p", frac(sup(par([r("∇v · ∇t")]), "2"), [par([sup(r("|∇v|"), "2"), r(" + "), sup(sub("ε", "v"), "2")]), par([sup(r("|∇t|"), "2"), r(" + "), sup(sub("ε", "t"), "2")])]))]),
   eqc([r("J = "), par("1 − w"), r(" "), sub("z", "NCC"), r(" + w "), sub("z", "NGF"), r(",   w = 0.5")]),
   note(["(17–18) MIND (Heinrich et al. 2012): patch self-similarity in 4 directions r = (0, ±2), (±2, 0), normalised by local variance. (19) NGF (Haber & Modersitzki 2006): agreement of edge orientation; ε² = 0.5 · mean |∇|² suppresses noise gradients. (20) 3D objective: both terms in units of their off-target spread, measured on 16 shifted poses per tomogram."]),
-], "Status", [
-  kv("MIND, 2D", "fused margin 17.8 → 22.6 z; all 12 still found; ts_015 9.7 → 16.5 z"),
-  kv("NGF, 3D", "peaks at the solution but is weaker than NCC in raw units (0.124 vs ~0.10 off target), hence the z-scored mix"),
-  kv("Caveat", "margins scored against the current placements: separation, not correctness"),
-  kv("Running", "full joint fit, MIND ± NGF, on IsoNet, raw and deconvolved data (GitHub Actions); the cross-reconstruction check will decide the default"),
+], "Result of the full joint fit (GitHub Actions, 3 reconstructions)", [
+  kv("MIND, 2D", "every placement unchanged; joint-fit mean margin 14.9 → 15.4 z (the 2D script, with its 20 px exclusion, shows 17.8 → 22.6 z)"),
+  kv("NGF, 3D", "weak in raw units (0.124 at the match vs ~0.10 off target), hence the z-scored mix"),
+  kv("NGF effect", "cross-reconstruction median: reliable 3.3 → 1.6 nm, uncertain 37 → 8.9 nm; labels still 8 / 4 / 2"),
+  kv("Decision", "MIND + NGF adopted as the default; NCC-only results kept for comparison"),
 ]));
+add(...fig(FIG + "poster_ngf_effect.png", 2578, 1010, "Worst cross-reconstruction shift per tomogram before (NCC only) and after (NCC + NGF) adding NGF to the 3D objective. The green band is one medium-mag voxel.", 8.6));
 
 // ---- Panel 8: joint fit
 add(panel("8. Joint fit: shared rotation and scale", "One microscope, one set of settings: use the confident tomograms to constrain the rest."));
@@ -287,20 +288,20 @@ add(twoCol("Equations", [
   kv("Confident set", "003, 004, 009, 011, 012, 013, 015"),
   kv("Shared", "θ 1.069° ± 0.165°, ρ 1.0347 ± 0.0033, φy 0.28° ± 0.68°, φx 0.33° ± 0.73°"),
   kv("Placed", "9 → 12 of 14 (free fit → joint fit)"),
-  kv("Mode", "fused evidence chooses the position; 3D only polishes it (±3 voxels in-plane)"),
+  kv("Mode", "fused evidence chooses the position; 3D (NCC + NGF) only polishes it (±3 voxels in-plane)"),
 ]));
 
 // ---- Panel 9: 3D refinement and stability
 add(panel("9. 3D refinement and restart stability", "Polish the full pose, then ask whether it is reproducible."));
 add(...fig(FIG + "poster_stability.png", 2532, 938, "Each dot is one refinement restarted from a nudged pose; the bar is the median, the stability score. Reliable tomograms return to within a fraction of a voxel.", 9.0));
 add(twoCol("Equations", [
-  eqc([sup("x", "*"), r(" = arg "), op("max", "x ∈ bounds", [r("NCC"), par([r("V"), par([r("A"), par("x"), r(" p + t"), par("x")]), r(", "), sub("V", "h↓"), par("p")])])]),
+  eqc([sup("x", "*"), r(" = arg "), op("max", "x ∈ bounds", [r("J"), par([r("V"), par([r("A"), par("x"), r(" p + t"), par("x")]), r(", "), sub("V", "h↓"), par("p")])])]),
   eqc([r("x = "), par([r("θ, "), sub("φ", "y"), r(", "), sub("φ", "x"), r(", Δz, Δy, Δx, κ")])]),
   eqc([r("stability = "), op("median", "r=1…4", [r("d"), par([sup("M", "*"), r(", "), sub("M", "r")])])]),
-  note(["(23) Powell search on 3D NCC over the voxels where the volumes overlap (score −1 + overlap if overlap < 60%); coarse then fine smoothing. (24) the 7 parameters. (25) median corner distance to 4 restarts nudged by θ ± 3°, tilts ± 2°, shifts ± 2 voxels, scale ± 2%."]),
+  note(["(23) Powell search on the objective J of (20), over the voxels where the volumes overlap (a large penalty if overlap < 60%); coarse then fine smoothing. (24) the 7 parameters. (25) median corner distance to 4 restarts nudged by θ ± 3°, tilts ± 2°, shifts ± 2 voxels, scale ± 2%."]),
 ], "Key numbers", [
-  kv("Reliable", "median 0.0–2.7 nm"),
-  kv("Uncertain", "5.4–59 nm: every uncertain tomogram fails only this test"),
+  kv("Reliable", "median 0.0–2.5 nm"),
+  kv("Uncertain", "7.7–16 nm: every uncertain tomogram fails only this test"),
   kv("Threshold", "≤ 1 medium-mag voxel (4 nm)"),
 ]));
 
@@ -316,16 +317,16 @@ add(callout("Outcome", ["Occupied area: a safeguard; it changes no placement on 
 // ---- Panel 11: reliability
 add(panel("11. Reliability labels", "Three questions, stated before looking at the final results (except the margin threshold, see note)."));
 add(...fig(FIG + "poster_labels.png", 2341, 944, "Every tomogram by its margin and NCC; filled markers passed the restart test. The boxes give the rule.", 5.4));
-add(...table("Final placements (IsoNet, fused evidence). Cross-reconstruction = worst corner shift when re-run on raw or deconvolved data.",
+add(...table("Final placements (IsoNet, intensity + membrane + MIND, NCC + NGF in 3D). Cross-reconstruction = worst corner shift when re-run on raw or deconvolved data.",
   ["Tomogram", "Label", "NCC", "Margin Δ (z)", "Stability (nm)", "Cross-reconstruction (nm)"],
-  [["003", "reliable", "0.42", "16.7", "0.0", "3.7"], ["004", "reliable", "0.36", "16.9", "0.0", "3.4"], ["007", "reliable", "0.38", "8.5", "2.7", "0.8"],
-   ["009", "reliable", "0.43", "16.3", "0.0", "2.8"], ["011", "reliable", "0.37", "18.1", "0.0", "3.2"], ["012", "reliable", "0.41", "19.6", "0.1", "4.1"],
-   ["013", "reliable", "0.34", "16.9", "0.0", "2.3"], ["015", "reliable", "0.50", "8.4", "2.5", "6.9"], ["001", "uncertain", "0.48", "18.4", "14.1", "9.1"],
-   ["002", "uncertain", "0.52", "6.8", "5.4", "27.4"], ["005", "uncertain", "0.31", "16.7", "59.2", "60.8"], ["010", "uncertain", "0.38", "16.0", "12.3", "47.3"],
-   ["006", "unreliable", "0.12", "6.4", "65.7", "69.2"], ["008", "unreliable", "0.25", "2.0", "27.3", "33.8"]],
+  [["003", "reliable", "0.42", "17.9", "0.0", "3.5"], ["004", "reliable", "0.36", "18.8", "1.5", "0.7"], ["007", "reliable", "0.38", "7.4", "0.6", "3.2"],
+   ["009", "reliable", "0.43", "16.9", "0.0", "3.8"], ["011", "reliable", "0.37", "17.4", "0.0", "1.7"], ["012", "reliable", "0.41", "18.8", "2.5", "1.1"],
+   ["013", "reliable", "0.34", "16.1", "0.0", "1.6"], ["015", "reliable", "0.49", "11.4", "1.6", "1.4"], ["001", "uncertain", "0.48", "19.1", "11.1", "6.1"],
+   ["002", "uncertain", "0.51", "7.1", "7.7", "11.6"], ["005", "uncertain", "0.31", "16.4", "8.9", "1.6"], ["010", "uncertain", "0.37", "17.4", "16.1", "26.9"],
+   ["006", "unreliable", "0.12", "5.9", "12.0", "58.7"], ["008", "unreliable", "0.25", "2.8", "29.8", "9.6"]],
   [0.14, 0.16, 0.12, 0.18, 0.18, 0.22],
   [GREEN, GREEN, GREEN, GREEN, GREEN, GREEN, GREEN, GREEN, AMBER, AMBER, AMBER, AMBER, RED, RED]));
-add(P([b("Rule. "), "reliable = NCC ≥ 0.2 and Δ ≥ 4 z and stability ≤ 1 voxel; uncertain = two of three; unreliable = fewer. ", i("The 4 z threshold was set after seeing the data (placed tomograms 7.4–22.7 z, ts_008 2.1 z); a null test would make it independent.")]));
+add(P([b("Rule. "), "reliable = NCC ≥ 0.2 and Δ ≥ 4 z and stability ≤ 1 voxel; uncertain = two of three; unreliable = fewer. ", i("The 4 z threshold was set after seeing the data (placed tomograms 7.1–19.1 z, ts_008 2.8 z); a null test would make it independent.")]));
 
 // ---- Panel 12: accuracy
 add(panel("12. Accuracy: agreement across independently processed reconstructions", "No ground truth exists, so the strongest available check is to re-run everything on different data."));
@@ -334,10 +335,10 @@ add(twoCol("What this measures", [
   eqc([sub("e", "i"), r(" = "), op("max", "k ∈ {raw, deconv}", [r("d"), par([sub("M", [r("i"), r(",IsoNet")]), r(", "), sub("M", "i,k")])])]),
   note(["(28) worst-corner disagreement in nm. The raw, deconvolved and IsoNet volumes share the tilt series but differ in filtering and missing-wedge correction, so e is a precision (reproducibility) bound, not an error against truth."]),
 ], "Result", [
-  kv("Reliable", "0.8–6.9 nm (7 of 8 within 4.1 nm)"),
-  kv("Uncertain", "9–61 nm"),
-  kv("Unreliable", "34–69 nm"),
-  kv("So", "the label ranks real disagreement correctly"),
+  kv("Reliable", "0.7–3.8 nm: all 8 within one medium-mag voxel"),
+  kv("Uncertain", "1.6–27 nm"),
+  kv("Unreliable", "9.6–59 nm"),
+  kv("So", "the label ranks disagreement correctly, at group level; NGF halved it (panel 7)"),
 ]));
 
 // ---- Panel 13: chaining and outputs
@@ -366,7 +367,7 @@ add(callout("Next steps", [
   "Ground-truth benchmark: cut patches from the medium tomogram, upsample and degrade them to look like high-mag data, hide them at known transforms; gives true error in nm and calibrated thresholds.",
   "Null test for the margin: score templates that cannot match (rotated, mirrored, wrong tomogram) to turn Δ into a false-match probability.",
   "More restarts (20) with larger nudges to separate the 4 uncertain tomograms.",
-  "Decide MIND ± NGF as the default from the running GitHub job (cross-reconstruction agreement).",
+  "Tune the NGF weight w (fixed at 0.5 here) against the ground-truth benchmark above.",
 ], "E2F5E5", "0A7A1A"));
 
 body.push(new Paragraph({ spacing: { before: 0, after: 0, line: 20 }, children: [new TextRun({ text: "", size: 2 })] }));

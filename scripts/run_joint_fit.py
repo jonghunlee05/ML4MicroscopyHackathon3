@@ -74,12 +74,15 @@ def main() -> None:
     p.add_argument("--slab", type=int, nargs=2, default=None, help="low-mag z range for the 2D evidence")
     p.add_argument("--occupied-from", help="results.json whose reliable/uncertain tomograms mark occupied areas "
                    "(fused evidence only; each tomogram ignores its own entry)")
-    p.add_argument("--channels", nargs="+", default=["intensity", "membrane"],
+    p.add_argument("--channels", nargs="+", default=["intensity", "membrane", "mind"],
                    help="2D evidence channels to fuse (fused evidence only): intensity membrane mind")
-    p.add_argument("--ngf-weight", type=float, default=0.0,
-                   help="weight w of normalised gradient fields in the 3D objective (1-w) NCC + w NGF")
+    p.add_argument("--ngf-weight", type=float, default=None,
+                   help="weight w of normalised gradient fields in the 3D objective (1-w) z_NCC + w z_NGF; "
+                        "default 0.5 with --evidence fused, 0 (plain NCC) otherwise")
     p.add_argument("--reference", help="results.json of another run (e.g. the IsoNet joint fit) to compare positions with")
     args = p.parse_args()
+    if args.ngf_weight is None:
+        args.ngf_weight = 0.5 if args.evidence == "fused" else 0.0
 
     free = json.loads(Path(args.free_results).read_text())
     reference = json.loads(Path(args.reference).read_text()) if args.reference else {}

@@ -96,7 +96,7 @@ const add = (...x) => body.push(...x.flat());
 add(
   new Paragraph({ heading: HeadingLevel.TITLE, children: [new TextRun("Multiscale Registration of Electron Tomograms")] }),
   P([i("Technical write-up · ML4Microscopy Hackathon 3, challenge 1.6 (Rosalind Franklin Institute) · status as of 16 December 2026")]),
-  P([b("In one paragraph. "), "We built an automated pipeline that places each of 14 high-magnification cryo-electron tomograms inside one medium-magnification tomogram of the same cells, and the medium-magnification tomogram inside the low-magnification overview. 12 of 14 high-mag tomograms are placed (8 reliable, 4 uncertain); 2 remain unconfirmed candidates. Every placement carries a reliability label, and the reliable placements reproduce to within 1–7 nm when the whole pipeline is rerun on independently processed reconstructions (the medium-mag voxel is 4 nm)."]),
+  P([b("In one paragraph. "), "We built an automated pipeline that places each of 14 high-magnification cryo-electron tomograms inside one medium-magnification tomogram of the same cells, and the medium-magnification tomogram inside the low-magnification overview. 12 of 14 high-mag tomograms are placed (8 reliable, 4 uncertain); 2 remain unconfirmed candidates. Every placement carries a reliability label, and the reliable placements reproduce to within 0.7–3.8 nm, under one 4 nm medium-mag voxel, when the whole pipeline is rerun on independently processed reconstructions. The final version adds two structure-only evidence terms: MIND in the 2D search and normalised gradient fields (NGF) in the 3D objective; NGF roughly halved the disagreement between reconstructions."]),
   new TableOfContents("Contents", { hyperlink: true, headingStyleRange: "1-2" }),
 );
 
@@ -148,7 +148,7 @@ add(table("Assessment evidence.", ["Evidence", "Question it answers", "How"],
    ["Visual checks", "Does it look right to a person?", "Per-tomogram overlays; mosaic with high-mag tomograms pasted in, checked for continuous membranes across seams."],
    ["Leave-one-out", "Are learned quantities free of circularity?", "Shared geometry and the learned CNN are estimated without the tomogram being evaluated."]],
   [0.2, 0.3, 0.5]));
-add(P([b("Organiser metric. "), "The starter code scores alignments with SSIM (Eq. 28). We compute it for every result but do not use it for decisions: for high ↔ medium it is low everywhere (0.07–0.25), and in the first free fit it ranked a clearly wrong placement highest."]));
+add(P([b("Organiser metric. "), "The starter code scores alignments with SSIM (Eq. 32). We compute it for every result but do not use it for decisions: for high ↔ medium it is low everywhere (0.07–0.25), and in the first free fit it ranked a clearly wrong placement highest."]));
 add(P([b("Limit. "), "Consistency across reconstructions measures precision. A systematic error shared by all three reconstructions (for example a common distortion) would not show up; only independent fiducials could reveal it."]));
 
 // 4 ---------------------------------------------------------------------------------
@@ -184,8 +184,8 @@ add(eq([r("PSR = "), frac([sub("c", "max"), r(" − "), sub("μ", "side")], sub(
 add(P("PSR (peak-to-sidelobe ratio) compares the best score with the rest of the map, excluding a window around the peak; angle contrast compares it with the best score found at angles more than 10° away."));
 
 add(H2("4.4 3D refinement"));
-add(P("Starting from the 2D answer (after a sweep over depth z), the full 3D transform is refined by maximising NCC between the resampled template T and the medium volume sampled through the current transform:"));
-add(eq([sup("x", "*"), r(" = "), op("arg max", "x", [r("NCC"), par([sub("V", "m"), par([r("A"), par("x"), par("p − c"), r(" + t"), par("x")]), r(", T"), par("p")])])]));
+add(P("Starting from the 2D answer (after a sweep over depth z), the full 3D transform is refined by maximising an objective J between the resampled template T and the medium volume sampled through the current transform. J is NCC alone in the earlier versions and NCC plus NGF in the final one (Section 4.12, Eq. 28):"));
+add(eq([sup("x", "*"), r(" = "), op("arg max", "x", [r("J"), par([sub("V", "m"), par([r("A"), par("x"), par("p − c"), r(" + t"), par("x")]), r(", T"), par("p")])])]));
 add(eq([r("x = "), par([r("θ, "), sub("φ", "y"), r(", "), sub("φ", "x"), r(", Δz, Δy, Δx, κ")])]));
 add(P("c is the template centre. The 7 parameters are optimised with Powell's derivative-free method (Section 8.5) within bounds. If less than 60% of the template falls inside the medium volume, the score is set below any real correlation, so the optimiser is pushed back inside."));
 
@@ -205,7 +205,7 @@ add(H2("4.7 Multiple kinds of evidence"));
 add(P([b("Membrane channel. "), "Membranes appear as thin dark lines. A Sato-type ridge filter (scikit-image) uses the Hessian of the smoothed image at scale σ:"]));
 add(eq([sub("H", "σ"), r(" = "), sup("σ", "2"), r(" "), sq([sub("f", "yy"), r("  "), sub("f", "yx"), r(" ;  "), sub("f", "xy"), r("  "), sub("f", "xx")]), r(",    "), sub("λ", "1,2"), r(" = "), frac([sub("f", "yy"), r(" + "), sub("f", "xx")], "2"), r(" ± "), sqrt([sup(par(frac([sub("f", "yy"), r(" − "), sub("f", "xx")], "2")), "2"), r(" + "), sup(sub("f", "xy"), "2")])]));
 add(eq([r("R"), par("p"), r(" = "), op("max", "σ ∈ {1, 1.5, 2}", [r("max"), par([sub("λ", "1"), par([r("p ; σ")]), r(", 0")])])]));
-add(P(["Across a dark line the intensity curves upwards, so the larger eigenvalue ", im([sub("λ", "1")]), " is strongly positive there and near zero elsewhere. The search (Eq. 9) is run separately on the intensity image and on the ridge image R."]));
+add(P(["Across a dark line the intensity curves upwards, so the larger eigenvalue ", im([sub("λ", "1")]), " is strongly positive there and near zero elsewhere. The search (Eq. 9) is run separately on the intensity image, on the ridge image R and on the MIND channels (Section 4.12)."]));
 add(P([b("Fusion. "), "Each channel k gives a score map ", im([sub("S", "k"), par("u")]), ". Maps from different channels have different scales, so each is converted to z-scores before averaging:"]));
 add(eq([sub("Z", "k"), par("u"), r(" = "), frac([sub("S", "k"), par("u"), r(" − "), sub("μ", "k")], sub("σ", "k")), r(",    "), r("S"), par("u"), r(" = "), frac("1", "K"), sum("k = 1", "K", [sub("Z", "k"), par("u")])]));
 add(P([b("Margin. "), "How clearly the winner stands out is measured in the same units, against the best competitor at least one template radius away:"]));
@@ -234,7 +234,18 @@ add(H2("4.11 Medium → low and chaining"));
 add(P("The medium tomogram is placed in the low-mag tomogram with the same free pipeline (0–360° in 2° steps). High-mag tomograms are then placed in the low-mag frame by composing the two transforms:"));
 add(eq([sub("M", "h→l"), r(" = "), sub("M", "m→l"), r(" "), sub("M", "h→m")]));
 
-add(H2("4.12 Outputs"));
+add(H2("4.12 Structure-only evidence: MIND (2D) and NGF (3D)"));
+add(P([b("MIND. "), "The modality independent neighbourhood descriptor (Heinrich et al. 2012) describes each pixel by how similar its neighbourhood is to the neighbourhoods a short step away. It ignores brightness and contrast and keeps local structure. With patch distances D for the four offsets r ∈ {(0, ±2), (±2, 0)}:"]));
+add(eq([r("D"), par("p, r"), r(" = "), sub("G", "σ"), r(" ∗ "), sup(par([r("f"), par("p"), r(" − f"), par("p + r")]), "2"), r(",    V"), par("p"), r(" = "), frac("1", "4"), sum("r", null, [r("D"), par("p, r")])]));
+add(eq([r("MIND"), par("p, r"), r(" = exp"), par([r("−"), frac([r("D"), par("p, r")], [r("V"), par("p")])])]));
+add(P("Each of the 4 channels is normalised by its maximum over r and then standardised. The masked NCC search (Eq. 9) runs on every channel, the 4 maps are averaged into one MIND map, and that map joins intensity and membrane in the fusion (Eq. 19)."));
+add(P([b("NGF. "), "Normalised gradient fields (Haber and Modersitzki 2006) compare the direction of edges in the two volumes, whatever their contrast:"]));
+add(eq([r("NGF = "), op("mean", "p", frac(sup(par([r("∇v · ∇t")]), "2"), [par([sup(r("|∇v|"), "2"), r(" + "), sup(sub("ε", "v"), "2")]), par([sup(r("|∇t|"), "2"), r(" + "), sup(sub("ε", "t"), "2")])]))]));
+add(P(["v is the medium volume sampled through the current transform and t the template; ", im([sup("ε", "2")]), " = 0.5 · mean |∇|² for each volume, which stops noise gradients from counting. The term is 1 where all edges are parallel. In raw units it separates poses only weakly (0.124 at the match against about 0.10 off target), so NCC and NGF are put on a common scale before they are added:"]));
+add(eq([r("J = "), par("1 − w"), r(" "), sub("z", "NCC"), r(" + w "), sub("z", "NGF"), r(",    "), sub("z", "k"), r(" = "), frac([sub("s", "k"), r(" − "), sub("μ", "k")], sub("σ", "k")), r(",    w = 0.5")]));
+add(P(["The mean ", im([sub("μ", "k")]), " and spread ", im([sub("σ", "k")]), " of each term come from 16 deliberately wrong poses of the same tomogram (in-plane shifts of 6–20 voxels), recomputed at each smoothing level. The reported NCC is always plain NCC, so the reliability thresholds keep their meaning."]));
+
+add(H2("4.13 Outputs"));
 add(bullet("4×4 matrices in voxel units and in Å, in both zyx and xyz order, with labels and footprint boxes (transforms.json)."));
 add(bullet("Each high-mag tomogram resampled into the medium frame, and the medium volume resampled onto each high-mag grid (MRC)."));
 add(bullet("A mosaic volume with all reliable and uncertain tomograms pasted in, and a label volume recording which tomogram fills each voxel."));
@@ -258,43 +269,50 @@ add(table("Status of each component.", ["Component", "Status", "Notes"],
    ["Occupied-area exclusion (4.9)", "Done", "No effect on this dataset; kept as a safeguard"],
    ["Raw / deconvolved re-runs", "Done", "Basis of the accuracy estimate"],
    ["Medium → low (4.11)", "Done", "NCC 0.54, restart spread 0.3 nm"],
-   ["3D export and mosaic (4.12)", "Done", "2.2 GB of MRC files"],
+   ["3D export and mosaic (4.13)", "Done", "2.2 GB of MRC files"],
+   ["MIND and NGF (4.12)", "Done", "Adopted: same placements from MIND, NGF halves cross-reconstruction disagreement"],
    ["Summary figure, README, overview deck", "Done", "In the repository"],
    ["Learned channel (4.8)", "Done", "Finds all 12 positions held out; no gain in fusion, so not used"],
    ["Clean-copy check", "Done", "Fresh clone, new environment: 9/9 tests pass; ts_003 reproduced to 0.000 nm"],
    ["ts_006, ts_008", "Open", "Candidate positions only; weak 3D match"],
-   ["Presentation slides", "Done", "10 slides plus 3 backups"]],
+   ["Presentation slides", "Done", "11 slides plus 3 backups"]],
   [0.36, 0.13, 0.51],
-  [GREEN, GREEN, GREEN, GREEN, GREEN, GREEN, GREEN, GREEN, GREEN, GREEN, GREEN, RED, GREEN]));
+  [GREEN, GREEN, GREEN, GREEN, GREEN, GREEN, GREEN, GREEN, GREEN, GREEN, GREEN, GREEN, RED, GREEN]));
 add(P([b("Compute. "), "Everything except the learned channel runs on CPU, on GitHub Actions runners and Kaggle notebooks; the joint fit takes about 3–5 minutes per tomogram. GPU was used only for the learned channel: 63 minutes on a Kaggle GPU, against a budget of 3 hours."]));
 
 // 7 ---------------------------------------------------------------------------------
 add(H1("7. Benchmark results"));
 add(H2("7.1 Synthetic recovery"));
-add(P("On synthetic pairs with known transforms (rotations 37°, 120° and 211° with tilts and shifts), the free pipeline recovers the transform to about 0.1 low-mag voxel (about 0.4 nm at 40 Å). The test suite also checks the constrained fit, the shared-parameter estimate, the export line-up and the occupied-area exclusion; all 9 tests pass."));
+add(P("On synthetic pairs with known transforms (rotations 37°, 120° and 211° with tilts and shifts), the free pipeline recovers the transform to about 0.1 low-mag voxel (about 0.4 nm at 40 Å). The test suite also checks the constrained fit, the shared-parameter estimate, the export line-up, the occupied-area exclusion, and the MIND and NGF terms; all 12 tests pass (80 s)."));
 add(P([b("Clean-copy check. "), "To confirm that someone else can reproduce the work, the repository was cloned fresh from GitHub and installed into a new Python 3.13 environment. All 9 tests pass (79 s). The documented joint-fit command reproduces the committed placement of ts_003 exactly (corner distance 0.000 nm; NCC 0.424, margin 16.7 z, reliable) in 2.5 minutes on a laptop CPU. The export command writes the transforms and both resampled volumes."]));
 add(H2("7.2 Effect of each idea"));
 add(table("Outcome on the 14 high-mag tomograms by method version.", ["Version", "Result", "Comment"],
   [["Free fit (each tomogram alone)", "7 confident, 3 unstable, 4 wrong angle", "Wrong fits had angles of 82–303° and NCC ≤ 0.27"],
    ["Joint fit, intensity evidence", "8 reliable, 4 uncertain, 2 unreliable", "Rescued ts_002 and ts_007"],
-   ["Joint fit, fused evidence (final)", "8 reliable, 4 uncertain, 2 unreliable", "Positions within 12 nm of the intensity fit, except ts_005 (moved 56 nm)"],
+   ["Joint fit, fused evidence", "8 reliable, 4 uncertain, 2 unreliable", "Positions within 12 nm of the intensity fit, except ts_005 (moved 56 nm)"],
+   ["+ MIND in the fusion", "unchanged", "Same placements (0.0 nm); joint-fit margin 14.9 → 15.4 z"],
+   ["+ NGF in the 3D objective (final)", "8 reliable, 4 uncertain, 2 unreliable", "Placements move 2–71 nm; reconstructions agree about twice as well (Table 10)"],
    ["+ occupied-area exclusion", "unchanged", "ts_006 and ts_008 unaffected"]],
   [0.33, 0.33, 0.34]));
-add(table("Evidence comparison on the 12 placed tomograms: mean margin Δ (Eq. 20) in z units. Every channel finds the same position for all 12.", ["Evidence channel", "Mean margin (z)"],
-  [["Intensity, whole volume", "8.7"], ["Intensity, specimen slab", "12.0"], ["Membrane, specimen slab", "15.4"], [[b("Fused (intensity + membrane)")], [b("17.7")]], ["Learned (Siamese CNN), held out", "6.6"], ["Fused + learned", "17.5"]],
+add(table("Evidence comparison on the 12 placed tomograms: mean margin Δ (Eq. 20) in z units, from the 2D comparison script (competitors more than 20 px away). Every channel finds the same position for all 12. In the full joint fit, whose margin excludes one template radius, adding MIND moves the mean only from 14.9 to 15.4 z.", ["Evidence channel", "Mean margin (z)"],
+  [["Intensity, whole volume", "8.7"], ["Intensity, specimen slab", "12.0"], ["Membrane, specimen slab", "15.4"], ["MIND, specimen slab", "12.6"], ["Intensity + membrane", "17.8"], [[b("Intensity + membrane + MIND (final)")], [b("22.6")]], ["Learned (Siamese CNN), held out", "6.6"], ["Fused + learned", "17.5"]],
   [0.6, 0.4]));
-add(H2("7.3 Per-tomogram results (final, fused evidence)"));
+add(H2("7.3 Per-tomogram results (final: intensity + membrane + MIND, NCC + NGF)"));
 const per = [
-  ["003", "reliable", "0.42", "16.7", "0.0", "3.7"], ["004", "reliable", "0.36", "16.9", "0.0", "3.4"], ["007", "reliable", "0.38", "8.5", "2.7", "0.8"],
-  ["009", "reliable", "0.43", "16.3", "0.0", "2.8"], ["011", "reliable", "0.37", "18.1", "0.0", "3.2"], ["012", "reliable", "0.41", "19.6", "0.1", "4.1"],
-  ["013", "reliable", "0.34", "16.9", "0.0", "2.3"], ["015", "reliable", "0.50", "8.4", "2.5", "6.9"],
-  ["001", "uncertain", "0.48", "18.4", "14.1", "9.1"], ["002", "uncertain", "0.52", "6.8", "5.4", "27.4"], ["005", "uncertain", "0.31", "16.7", "59.2", "60.8"],
-  ["010", "uncertain", "0.38", "16.0", "12.3", "47.3"], ["006", "unreliable", "0.12", "6.4", "65.7", "69.2"], ["008", "unreliable", "0.25", "2.0", "27.3", "33.8"]];
+  ["003", "reliable", "0.42", "17.9", "0.0", "3.5"], ["004", "reliable", "0.36", "18.8", "1.5", "0.7"], ["007", "reliable", "0.38", "7.4", "0.6", "3.2"],
+  ["009", "reliable", "0.43", "16.9", "0.0", "3.8"], ["011", "reliable", "0.37", "17.4", "0.0", "1.7"], ["012", "reliable", "0.41", "18.8", "2.5", "1.1"],
+  ["013", "reliable", "0.34", "16.1", "0.0", "1.6"], ["015", "reliable", "0.49", "11.4", "1.6", "1.4"],
+  ["001", "uncertain", "0.48", "19.1", "11.1", "6.1"], ["002", "uncertain", "0.51", "7.1", "7.7", "11.6"], ["005", "uncertain", "0.31", "16.4", "8.9", "1.6"],
+  ["010", "uncertain", "0.37", "17.4", "16.1", "26.9"], ["006", "unreliable", "0.12", "5.9", "12.0", "58.7"], ["008", "unreliable", "0.25", "2.8", "29.8", "9.6"]];
 add(table("Per-tomogram results. Cross-reconstruction is the worst corner distance (Eq. 14) between the IsoNet result and the raw or deconvolved re-run.", ["Tomogram", "Label", "3D NCC", "Margin Δ (z)", "Restart spread (nm)", "Cross-reconstruction (nm)"],
   per, [0.13, 0.15, 0.13, 0.16, 0.2, 0.23], per.map((x) => (x[1] === "reliable" ? GREEN : x[1] === "uncertain" ? AMBER : RED))));
-add(P([b("Reading the table. "), "Reliable placements reproduce to 0.8–6.9 nm across reconstructions, under two medium-mag voxels. Uncertain ones are clear on margin and NCC but fail the restart-stability test (5–59 nm), and their cross-reconstruction differences are larger (9–61 nm), so the label tracks real error. ts_006 and ts_008 have weak 3D matches. Their candidate positions agree across reconstructions to within 17–69 nm and line up in a column with ts_015 and ts_007, but they are not claimed."]));
+add(P([b("Reading the table. "), "Reliable placements reproduce to 0.7–3.8 nm across reconstructions, all under one medium-mag voxel. Uncertain ones are clear on margin and NCC but fail the restart-stability test (8–16 nm). Their cross-reconstruction differences are larger as a group (1.6–27 nm), though ts_005 now agrees to 1.6 nm, so the label tracks real error at group level rather than for every tomogram. ts_006 and ts_008 have weak 3D matches (NCC 0.12 and 0.25); their candidate positions are not claimed."]));
+add(table("Effect of NGF on agreement between reconstructions: worst cross-reconstruction corner distance (nm), median and maximum per label group. Labels on IsoNet are 8 / 4 / 2 in both versions.", ["Group", "NCC only: median", "NCC only: max", "NCC + NGF: median", "NCC + NGF: max"],
+  [["Reliable (8)", "3.3", "6.9", "1.6", "3.8"], ["Uncertain (4)", "37.4", "60.8", "8.9", "26.9"], ["Unreliable (2)", "51.5", "69.2", "34.2", "58.7"]],
+  [0.24, 0.19, 0.19, 0.19, 0.19], [GREEN, AMBER, RED]));
+add(fig(REPO + "docs/figures/poster_ngf_effect.png", 2578, 1010, "Worst cross-reconstruction shift per tomogram before (NCC only) and after (NCC + NGF). The green band is one medium-mag voxel (4 nm). With NGF the raw re-run labels 7 / 6 / 1 and the deconvolved re-run 8 / 5 / 1."));
 add(fig(REPO + "results/final_summary_figure.png", 1864, 1142, "Summary. A: footprints in the medium tomogram, by label. B: agreement across reconstructions (log scale; shaded band = one medium-mag voxel). C: all three magnifications in the low-mag frame."));
-add(fig(REPO + "results/joint_fused_isonet/aligned/mosaic_preview.png", 1540, 814, "Mosaic of the medium slab with the 12 placed high-mag tomograms pasted in (right: pasted regions outlined). Membranes continue across the seams."));
+add(fig(REPO + "results/joint_mind_ngf_isonet/aligned/mosaic_preview.png", 1540, 814, "Mosaic of the medium slab with the 12 placed high-mag tomograms pasted in (right: pasted regions outlined). Membranes continue across the seams."));
 add(H2("7.4 Learned channel"));
 add(P("Run separately on a Kaggle GPU (63 minutes). In this run, reference positions come from the intensity joint fit, so the classical numbers differ slightly from Table 8. Every channel finds the reference position (within 4 pixels) for all 12 placed tomograms."));
 const lrn = [["003", "14.7", "17.3", "12.3", "19.7", "21.0"], ["004", "11.0", "19.9", "7.7", "20.1", "20.5"], ["007", "6.2", "8.0", "3.8", "9.9", "9.9"], ["009", "14.2", "16.9", "3.9", "19.4", "17.5"],
@@ -343,7 +361,8 @@ add(table("Symbols.", ["Symbol", "Meaning"],
    [[im([sub("S", "k"), r(", "), sub("Z", "k"), r(", S")])], "channel score map, its z-score, fused score"],
    [[im("Δ")], "margin of the best position over the runner-up"],
    [[im([r("d"), par([sub("M", "1"), r(", "), sub("M", "2")])])], "corner distance between two transforms"],
-   [[im("C")], "set of confident free fits"]],
+   [[im("C")], "set of confident free fits"],
+   [[im([r("MIND, NGF, J")])], "self-similarity descriptor, gradient-direction agreement, combined 3D objective"]],
   [0.3, 0.7]));
 
 body.pop();
