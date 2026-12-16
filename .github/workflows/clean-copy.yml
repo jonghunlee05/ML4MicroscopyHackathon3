@@ -50,7 +50,7 @@ jobs:
               --no-plots --out clean/ts_$t > clean_$t.log 2>&1 &
           done
           wait
-          tail -5 clean_003.log clean_012.log
+          tail -n 5 clean_003.log clean_012.log
       - name: Compare with the committed results
         run: |
           /tmp/venv/bin/python - <<'EOF'
