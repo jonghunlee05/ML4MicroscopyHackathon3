@@ -111,6 +111,9 @@ def main() -> None:
                          **evaluate_map(m, radius, data[held]["ref"])})
         print(f"  ts_{held}: " + ", ".join(f"{r['channel']} {r['margin_z']:.1f}" for r in rows[-len(maps):])
               + f"  ({time.time() - t0:.0f}s)", flush=True)
+        import pandas as pd
+
+        pd.DataFrame(rows).to_csv(out / "learned_channel.partial.csv", index=False)  # survive a timeout
 
     peaks = {}
     if not args.no_final:
