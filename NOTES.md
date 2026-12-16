@@ -147,7 +147,20 @@ fused 17.7. Every channel finds the reference position for all 12. Slab alone he
   tomograms, then a final model scores 006 / 008.
 - The first attempt on a GitHub CPU runner hit the 340-min limit. Its log was empty because grep buffered the
   piped output, so now logging is line-buffered and each fold writes `learned_channel.partial.csv`.
-- GPU budget: ≤3 h of the remaining ~4 h Kaggle quota; started ~10:57 on 2026-12-16. Results: TODO.
+- GPU budget: ≤3 h of the remaining ~4 h Kaggle quota; started ~10:57 on 2026-12-16, finished 12:01
+  (3772 s on cuda, about 63 GPU minutes). Outputs in `results/learned/`.
+- Training anchors were the 8 reliable tomograms: leave-one-out over those, and the final model scored the
+  4 uncertain ones plus 006/008 (none of these were in training). 2000 steps per fold.
+- Reference positions for scoring came from the intensity joint fit (`joint_isonet`), so the classical numbers
+  differ slightly from `ablation_2d.csv` (fused 17.8 here vs 17.7 there).
+- **Result:** the learned channel alone hits 12/12, but its mean margin is 6.6 z (intensity 12.0,
+  membrane 15.4). fused_all 17.5 vs fused_classical 17.8 → **no gain; not used in the final pipeline.**
+  The weakest folds were 002 (0.8), 007 (3.8) and 009 (3.9).
+- 006: every channel, learned included, picks (960, 145). 008: learned and membrane pick (267–268, 132–133);
+  intensity alone picks (318, 633). The learned margins there are only ~1 z (006: 7.0 vs 6.0;
+  008: 6.3 vs 5.4), so this is weak independent support, not confirmation.
+- Training accuracy reaches 1.00 on the anchors by step ~1000 (it memorises 8 tomograms). More data is the
+  obvious fix.
 
 ## Compute notes / gotchas
 - GitHub `workflow_dispatch` needs the workflow on the default branch → we trigger by pushing `.github/*.trigger` files.

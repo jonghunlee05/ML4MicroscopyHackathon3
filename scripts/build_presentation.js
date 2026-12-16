@@ -124,8 +124,8 @@ async function icon(name, color) {
     valAxisHidden: true, valGridLine: { style: "none" }, catGridLine: { style: "none" }, showLegend: false, barGapWidthPct: 40,
   });
   s.addShape(pres.shapes.ROUNDED_RECTANGLE, { x: 5.5, y: 4.6, w: 4.1, h: 0.45, fill: { color: C.background2 }, line: { type: "none" }, rectRadius: 0.08, objectName: "Learned tile" });
-  T(s, [{ text: "Learned CNN channel: ", options: { bold: true, color: C.text2 } }, { text: "running on GPU, result pending", options: { color: C.accent6 } }], { x: 5.65, y: 4.6, w: 3.9, h: 0.45, fontSize: 12, valign: "middle" });
-  s.addNotes("Margin = how many standard deviations the winning position stands above the best competitor elsewhere, averaged over the 12 placed tomograms. Every channel finds the same position for all 12; fusion roughly doubles the margin over the baseline. Learned channel: Siamese CNN trained on our own reliable placements, evaluated leave-one-out.");
+  T(s, [{ text: "Learned CNN channel: ", options: { bold: true, color: C.text2 } }, { text: "all 12 found; margin 6.6; no gain fused", options: { color: C.accent6 } }], { x: 5.65, y: 4.6, w: 3.9, h: 0.45, fontSize: 12, valign: "middle" });
+  s.addNotes("Margin = how many standard deviations the winning position stands above the best competitor elsewhere, averaged over the 12 placed tomograms. Every channel finds the same position for all 12; fusion roughly doubles the margin over the baseline. Learned channel: Siamese CNN trained on the 8 reliable placements, tested only on tomograms it never saw. It finds all 12 but with mean margin 6.6, and fused with the others gives 17.5 vs 17.8, so we do not use it. It memorises 8 training tomograms; more data is the fix.");
 
   // 7 results
   pres.addSection({ title: "Results" });
@@ -178,7 +178,7 @@ async function icon(name, color) {
   s.addText("What we can't claim yet, and what's next", { placeholder: "title" });
   await iconRow(s, "MdHelpOutline", "ts_006 and ts_008 unconfirmed", "Reconstructions agree on candidate positions and they fit the layout, but 3D NCC is 0.12 and 0.25.", 0.6, 1.5, 8.2, true);
   await iconRow(s, "MdStraighten", "No ground truth", "Accuracy is consistency across reconstructions; fiducials or manual spot checks would close this.", 0.6, 2.5, 8.2, true);
-  await iconRow(s, "MdMemory", "Learned channel", "Siamese CNN, leave-one-out: result pending (does it place 006 and 008?).", 0.6, 3.5, 8.2, true);
+  await iconRow(s, "MdMemory", "Learned channel", "Finds every held-out position but adds nothing when fused; only weakly backs 006/008.", 0.6, 3.5, 8.2, true);
   T(s, "Next: non-rigid refinement · more datasets to train the learned channel", { x: 0.6, y: 4.65, w: 8.8, h: 0.4, fontSize: 14, color: "B8C2CC" });
 
   // backups
@@ -199,7 +199,7 @@ async function icon(name, color) {
   s = pres.addSlide({ masterName: "Content", sectionTitle: "Backup" });
   s.addText("Backup: compute and reproducibility", { placeholder: "title" });
   await iconRow(s, "MdCloudDownload", "Streaming data", "Zenodo archives read on the fly and stopped early: 7.3 GB of 72 GB.", 0.5, 1.4, 8.3);
-  await iconRow(s, "MdMemory", "CPU for everything but the CNN", "GitHub Actions and Kaggle; joint fit ~3–5 min per tomogram.", 0.5, 2.5, 8.3);
+  await iconRow(s, "MdMemory", "CPU for everything but the CNN", "GitHub Actions and Kaggle; joint fit ~3–5 min per tomogram. CNN: 63 GPU minutes.", 0.5, 2.5, 8.3);
   await iconRow(s, "MdCode", "One command per step", "Free fit, joint fit, export, medium → low; 9 unit tests (see README).", 0.5, 3.6, 8.3);
 
   await pres.writeFile({ fileName: OUT });

@@ -216,7 +216,7 @@ add(H2("4.8 Learned channel (Siamese CNN)"));
 add(P("A third evidence channel is learned from our own data. Two small convolutional encoders, one for each magnification (8 output channels, width 32, dilations 1, 2, 4, 2), map a 48-pixel high-mag template and a search window to feature maps. Their correlation over the ±32-pixel window of possible offsets gives one logit per offset j:"));
 add(eq([sub("ℓ", "j"), r(" = 4 "), sup("e", "log τ"), r(" · z"), par([sub(par([sub("φ", "h"), par("T"), r(" ⋆ "), sub("φ", "l"), par("S")]), "j")]), r(",    "), sub("p", "j"), r(" = "), frac(sup("e", sub("ℓ", "j")), sum("j′", null, sup("e", sub("ℓ", "j′"))))]));
 add(eq([r("𝓛 = −log "), sub("p", sup("j", "*"))]));
-add(P(["The model is trained with cross-entropy on the true offset ", im([sup("j", "*")]), " (Eq. 22), with random 90° rotations for augmentation, on pairs from the reliable placements. It is evaluated leave-one-out over the 12 placed tomograms, and a final model scores the two unplaced ones. This run is in progress on a Kaggle GPU (Section 6)."]));
+add(P(["The model is trained with cross-entropy on the true offset ", im([sup("j", "*")]), " (Eq. 22), with random 90° rotations for augmentation, on pairs from the 8 reliable placements (2000 steps). It is evaluated leave-one-out over those 8. A final model trained on all 8 scores the 4 uncertain tomograms and the two unplaced ones, none of which it has seen. Result (Section 7.4): it finds every position, but it does not improve the fusion, so the final pipeline does not use it."]));
 
 add(H2("4.9 Global layout: occupied-area exclusion"));
 add(P("A region is not imaged twice at high magnification, because the first exposure damages it. Once a tomogram is placed with confidence, positions u whose footprint (side w) would overlap an occupied footprint centred at o by more than 25% are excluded:"));
@@ -260,12 +260,12 @@ add(table("Status of each component.", ["Component", "Status", "Notes"],
    ["Medium → low (4.11)", "Done", "NCC 0.54, restart spread 0.3 nm"],
    ["3D export and mosaic (4.12)", "Done", "2.2 GB of MRC files"],
    ["Summary figure, README, overview deck", "Done", "In the repository"],
-   ["Learned channel (4.8)", "Running", "Kaggle GPU, leave-one-out; result pending"],
+   ["Learned channel (4.8)", "Done", "Finds all 12 positions held out; no gain in fusion, so not used"],
    ["ts_006, ts_008", "Open", "Candidate positions only; weak 3D match"],
-   ["Presentation slides", "To do", "Outline written"]],
+   ["Presentation slides", "Done", "10 slides plus 3 backups"]],
   [0.36, 0.13, 0.51],
-  [GREEN, GREEN, GREEN, GREEN, GREEN, GREEN, GREEN, GREEN, GREEN, AMBER, RED, AMBER]));
-add(P([b("Compute. "), "Everything except the learned channel runs on CPU, on GitHub Actions runners and Kaggle notebooks; the joint fit takes about 3–5 minutes per tomogram. GPU is used only for the learned channel, with a budget of at most 3 hours."]));
+  [GREEN, GREEN, GREEN, GREEN, GREEN, GREEN, GREEN, GREEN, GREEN, GREEN, RED, GREEN]));
+add(P([b("Compute. "), "Everything except the learned channel runs on CPU, on GitHub Actions runners and Kaggle notebooks; the joint fit takes about 3–5 minutes per tomogram. GPU was used only for the learned channel: 63 minutes on a Kaggle GPU, against a budget of 3 hours."]));
 
 // 7 ---------------------------------------------------------------------------------
 add(H1("7. Benchmark results"));
@@ -279,7 +279,7 @@ add(table("Outcome on the 14 high-mag tomograms by method version.", ["Version",
    ["+ occupied-area exclusion", "unchanged", "ts_006 and ts_008 unaffected"]],
   [0.33, 0.33, 0.34]));
 add(table("Evidence comparison on the 12 placed tomograms: mean margin Δ (Eq. 20) in z units. Every channel finds the same position for all 12.", ["Evidence channel", "Mean margin (z)"],
-  [["Intensity, whole volume", "8.7"], ["Intensity, specimen slab", "12.0"], ["Membrane, specimen slab", "15.4"], [[b("Fused (intensity + membrane)")], [b("17.7")]], ["Learned (Siamese CNN)", "pending"]],
+  [["Intensity, whole volume", "8.7"], ["Intensity, specimen slab", "12.0"], ["Membrane, specimen slab", "15.4"], [[b("Fused (intensity + membrane)")], [b("17.7")]], ["Learned (Siamese CNN), held out", "6.6"], ["Fused + learned", "17.5"]],
   [0.6, 0.4]));
 add(H2("7.3 Per-tomogram results (final, fused evidence)"));
 const per = [
@@ -293,7 +293,16 @@ add(table("Per-tomogram results. Cross-reconstruction is the worst corner distan
 add(P([b("Reading the table. "), "Reliable placements reproduce to 0.8–6.9 nm across reconstructions, under two medium-mag voxels. Uncertain ones are clear on margin and NCC but fail the restart-stability test (5–59 nm), and their cross-reconstruction differences are larger (9–61 nm), so the label tracks real error. ts_006 and ts_008 have weak 3D matches. Their candidate positions agree across reconstructions to within 17–69 nm and line up in a column with ts_015 and ts_007, but they are not claimed."]));
 add(fig(REPO + "results/final_summary_figure.png", 1864, 1142, "Summary. A: footprints in the medium tomogram, by label. B: agreement across reconstructions (log scale; shaded band = one medium-mag voxel). C: all three magnifications in the low-mag frame."));
 add(fig(REPO + "results/joint_fused_isonet/aligned/mosaic_preview.png", 1540, 814, "Mosaic of the medium slab with the 12 placed high-mag tomograms pasted in (right: pasted regions outlined). Membranes continue across the seams."));
-add(H2("7.4 Medium → low"));
+add(H2("7.4 Learned channel"));
+add(P("Run separately on a Kaggle GPU (63 minutes). In this run, reference positions come from the intensity joint fit, so the classical numbers differ slightly from Table 8. Every channel finds the reference position (within 4 pixels) for all 12 placed tomograms."));
+const lrn = [["003", "14.7", "17.3", "12.3", "19.7", "21.0"], ["004", "11.0", "19.9", "7.7", "20.1", "20.5"], ["007", "6.2", "8.0", "3.8", "9.9", "9.9"], ["009", "14.2", "16.9", "3.9", "19.4", "17.5"],
+  ["011", "16.9", "19.0", "5.7", "21.6", "18.9"], ["012", "15.4", "20.4", "7.9", "22.7", "22.0"], ["013", "13.7", "17.2", "7.0", "19.7", "18.9"], ["015", "5.6", "9.2", "5.9", "9.7", "10.7"],
+  ["001*", "15.9", "17.3", "10.9", "22.2", "22.6"], ["002*", "3.9", "7.4", "0.8", "8.9", "9.7"], ["005*", "12.7", "18.0", "7.5", "19.8", "19.3"], ["010*", "14.2", "14.5", "6.2", "19.7", "19.1"],
+  [[b("Mean")], [b("12.0")], [b("15.4")], [b("6.6")], [b("17.8")], [b("17.5")]]];
+add(table("Margin Δ (z) per channel. The 8 reliable tomograms were evaluated leave-one-out; * = uncertain, scored by the final model, which never saw them.", ["Tomogram", "Intensity", "Membrane", "Learned", "Fused (classical)", "Fused + learned"],
+  lrn, [0.16, 0.14, 0.14, 0.14, 0.21, 0.21]));
+add(P([b("Reading the table. "), "The learned channel always finds the right position, but by a smaller margin than the classical channels. Adding it to the fusion leaves the mean unchanged (17.5 vs 17.8). With only 8 training tomograms the network memorises them (training accuracy 1.00), which limits how far it can generalise. For ts_006 every channel, the learned one included, picks (y 960, x 145). For ts_008 the learned channel agrees with membrane and fused evidence at (268, 132), while intensity alone picks (318, 633). The learned margins at these candidates are only about 1 z, so this is weak independent support, not confirmation."]));
+add(H2("7.5 Medium → low"));
 add(table("Medium-mag tomogram placed in the low-mag tomogram.", ["Rotation", "Relative scale", "3D NCC", "PSR", "Angle contrast", "Restart spread", "Organiser SSIM"],
   [["2.1°", "0.987", "0.544", "14.1", "0.45", "0.02 voxels (0.29 nm)", "0.49"]], [0.12, 0.14, 0.11, 0.09, 0.15, 0.24, 0.15]));
 

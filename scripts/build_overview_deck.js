@@ -197,7 +197,7 @@ async function icon(name, color) {
   pres.addSection({ title: "What's next" });
   s = pres.addSlide({ masterName: "DarkList", sectionTitle: "What's next" });
   s.addText("What's still open", { placeholder: "title" });
-  const open = [["MdHelpOutline", "2 tomograms (006, 008) not confirmed", "Their best guess fits the layout, but the 3D match is weak."], ["MdStraighten", "No independent answer key", "Accuracy is measured by re-running on other data versions."], ["MdMemory", "An AI helper is being tested", "A small neural network trained on our own confident placements."]];
+  const open = [["MdHelpOutline", "2 tomograms (006, 008) not confirmed", "Their best guess fits the layout, but the 3D match is weak."], ["MdStraighten", "No independent answer key", "Accuracy is measured by re-running on other data versions."], ["MdMemory", "An AI helper was tested", "A small neural network finds the right spots, but adds nothing to our method yet."]];
   for (let i = 0; i < open.length; i++) {
     const [ic, h, t] = open[i];
     const y = 1.6 + i * 1.2;

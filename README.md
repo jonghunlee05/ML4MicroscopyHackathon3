@@ -50,12 +50,18 @@ mapping a high-mag voxel to a low-mag voxel. `transforms.json` gives it in voxel
    | intensity, specimen slab | 12.0 |
    | membrane, specimen slab | 15.4 |
    | **fused (used)** | **17.7** |
+   | learned (Siamese CNN), held out | 6.6 |
+   | fused + learned | 17.5 |
 
    Every evidence type finds the same position for all 12 placed tomograms. Fusion only makes the answer
    stand out more clearly.
 
-   A learned evidence channel is being tested: a small Siamese CNN trained on our own reliable placements,
-   evaluated leave-one-out (`scripts/learned_channel.py`).
+   We also tested a learned evidence channel: a small Siamese CNN trained on our own reliable placements
+   (`scripts/learned_channel.py`, 63 min on a Kaggle GPU). It was tested only on tomograms it never trained
+   on: leave-one-out for the 8 reliable ones, and the 4 uncertain ones were never used for training.
+   - It finds the right position for all 12.
+   - But its margins are weaker than the classical channels, and adding it to the fusion doesn't help
+     (17.5 vs 17.8 in that run), so the final pipeline doesn't use it. Results: `results/learned/`.
 5. **Global layout.** An area is not imaged twice at high magnification, so a candidate that overlaps an
    already-placed tomogram by more than 25% is ruled out. On this dataset this changes nothing; it is a safeguard.
 
@@ -82,6 +88,7 @@ wrong fit highest, so it is not used for decisions.
 | `results/joint_fused_{raw,deconv}/` | the same fit on the other reconstructions (accuracy check) |
 | `results/free_medium_to_low/` | medium→low fit |
 | `results/ablation/` | evidence-type comparison |
+| `results/learned/` | learned-channel results, log and trained model (250 KB) |
 | `results/final_summary_figure.png` | the figure above |
 | `docs/slides_outline.md`, `docs/literature_review.md` | presentation outline, related work |
 
@@ -129,7 +136,8 @@ line-up and the occupied-area exclusion.
 ## Limits
 
 - 006 and 008 have candidate positions that the three reconstructions roughly agree on, and that fit the
-  layout. But their 3D match is weak, so they are not claimed.
+  layout. The learned channel independently picks the same positions, but only by about 1 z, and their 3D
+  match is weak, so they are not claimed.
 - Rigid and affine-scale only; no non-rigid distortion.
 - The accuracy figures are consistency between reconstructions, not distance to an independent ground truth.
 

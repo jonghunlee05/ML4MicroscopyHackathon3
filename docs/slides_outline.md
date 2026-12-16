@@ -2,7 +2,6 @@
 
 Challenge 1.6, ML4Microscopy Hackathon 3. Target: about 10 slides, 7–8 minutes.
 Each slide has a headline (the claim), the content, and the figure to use.
-Items marked **TODO** depend on the learned-channel run.
 
 ---
 
@@ -58,7 +57,8 @@ Items marked **TODO** depend on the learned-channel run.
   | intensity, slab | 12.0 |
   | membrane, slab | 15.4 |
   | fused | 17.7 |
-  | learned | **TODO** |
+  | learned (held out) | 6.6 |
+  | fused + learned | 17.5 (no gain) |
 
 - All 12 placed tomograms are found by every channel. Fusion makes the correct answer stand out about twice as clearly as the baseline.
 - Figure: bar chart of the table above, with `results/ablation/check_006_008.png` as a backup slide.
@@ -99,7 +99,7 @@ Items marked **TODO** depend on the learned-channel run.
 - **What we can't claim yet**
 - ts_006 and ts_008 have candidate positions that the reconstructions agree on, and they fit the layout, but their 3D match is weak (NCC 0.12 and 0.25).
 - There is no ground truth. The accuracy evidence is self-consistency across reconstructions, not independent fiducials.
-- Learned channel: **TODO** (does it help with 006 and 008?).
+- Learned channel: finds all 12 held-out positions, but its margins are weaker and it adds nothing to the fusion. It picks the same 006 and 008 candidates, but only by about 1 z.
 - Next steps:
   - fiducial or manual spot-checks on a few tomograms;
   - non-rigid refinement;
@@ -108,5 +108,5 @@ Items marked **TODO** depend on the learned-channel run.
 ## Backup slides
 
 - The organiser's SSIM metric is unreliable for high↔medium (values are low even for correct placements), which is why we report our own measures.
-- Compute: everything runs on CPU through GitHub Actions and Kaggle; GPU was used only for the learned channel (**TODO** minutes).
+- Compute: everything runs on CPU through GitHub Actions and Kaggle; GPU was used only for the learned channel (63 minutes).
 - Reproduce: one command per step (see the README).
