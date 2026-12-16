@@ -55,3 +55,17 @@ current (MIND + NGF),012,reliable,0.407,18.807,2.452,1.101,249.800
 + wedge + multistart,004,reliable,0.358,18.811,0.030,2.632,1509.900
 + wedge + multistart,008,unreliable,0.246,2.830,20.812,33.732,425.200
 + wedge + multistart,012,reliable,0.407,18.807,0.012,2.574,872.300
++ outside penalty,001,reliable,0.463,19.082,0.935,0.983,483.400
++ outside penalty,005,reliable,0.322,16.369,1.790,10.373,599.100
++ outside penalty,009,reliable,0.430,16.890,0.016,3.776,293.000
++ outside penalty,013,reliable,0.343,16.094,0.030,1.550,229.800
++ outside penalty,002,reliable,0.484,7.064,3.294,5.320,415.200
++ outside penalty,006,uncertain,0.110,5.875,1.885,5.139,632.600
++ outside penalty,010,uncertain,0.375,17.433,20.940,8.823,428.400
++ outside penalty,015,uncertain,0.418,11.358,4.347,5.302,222.200
++ outside penalty,003,reliable,0.423,17.884,0.009,3.547,326.100
++ outside penalty,007,reliable,0.347,7.359,1.018,1.944,707.300
++ outside penalty,011,reliable,0.373,17.397,0.012,1.686,377.800
++ outside penalty,004,reliable,0.358,18.811,3.040,0.709,423.100
++ outside penalty,008,unreliable,0.149,2.830,2.190,4.498,374.600
++ outside penalty,012,reliable,0.407,18.807,0.016,1.104,354.200
