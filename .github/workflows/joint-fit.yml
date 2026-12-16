@@ -1,9 +1,13 @@
 # Joint fit of all 14 high-mag IsoNet tomograms to the medium-mag tomogram, on a GitHub runner (CPU).
-# Start it from the Actions tab ("Run workflow") or: gh workflow run joint-fit.yml -f evidence=fused
+# Starts on a push to multiscale-registration that changes this file or .github/joint-fit.trigger
+# (edit the trigger file to rerun), or manually once the workflow is on the default branch.
 # Data comes straight from Zenodo (public, no credentials) and is cached for later runs.
 name: joint-fit
 
 on:
+  push:
+    branches: [multiscale-registration]
+    paths: [".github/workflows/joint-fit.yml", ".github/joint-fit.trigger"]
   workflow_dispatch:
     inputs:
       evidence:
@@ -23,7 +27,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 300
     env:
-      OUT: results/joint_${{ inputs.evidence }}_isonet
+      OUT: results/joint_${{ inputs.evidence || 'fused' }}_isonet
       OMP_NUM_THREADS: "1"
       OPENBLAS_NUM_THREADS: "1"
     steps:
@@ -71,8 +75,8 @@ jobs:
             python -u run_joint_fit.py --low "$LOW" --high "${part[@]}" \
               --free-results ../results/v5_free_isonet/results.json \
               --reference ../results/joint_isonet/results.json \
-              --evidence "${{ inputs.evidence }}" --slab 0 50 \
-              --restarts "${{ inputs.restarts }}" --out "../$OUT/part$i" > "../part$i.log" 2>&1 &
+              --evidence "${{ inputs.evidence || 'fused' }}" --slab 0 50 \
+              --restarts "${{ inputs.restarts || '4' }}" --out "../$OUT/part$i" > "../part$i.log" 2>&1 &
             pids+=($!)
           done
           status=0
@@ -86,7 +90,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: joint-fit-${{ inputs.evidence }}
+          name: joint-fit-${{ inputs.evidence || 'fused' }}
           path: |
             ${{ env.OUT }}
             part*.log
