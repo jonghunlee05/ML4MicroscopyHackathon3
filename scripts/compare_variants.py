@@ -26,6 +26,7 @@ VARIANTS = {  # name: (folder pattern with {set}, benchmark folder(s))
     "+ wedge": ("results/v2_wedge_{set}", "results/v2_wedge_bench"),
     "+ multistart": ("results/v2_multistart_{set}", "results/v2_multistart_bench"),
     "+ wedge + multistart": ("results/v2_wedge_multistart_{set}", "results/v2_wedge_multistart_bench"),
+    "+ outside penalty": ("results/v3_outside_{set}", "results/v3_outside_bench/shard*"),
 }
 
 
@@ -61,6 +62,7 @@ def main() -> None:
         b = {}
         for d in sorted(Path().glob(bench)):
             b |= json.loads((d / "results.json").read_text())
+        nul = {k: v for k, v in b.items() if k.startswith("null_")}
         b = {k: v for k, v in b.items() if k.startswith("bench_")}
         err = pd.Series({k: v["vs_reference_nm"] for k, v in b.items()})
         blab = pd.Series({k: v["reliability"] for k, v in b.items()})
@@ -77,6 +79,8 @@ def main() -> None:
             "synthetic median error nm": err.median(),
             "synthetic reliable max error nm": err[blab == "reliable"].max(),
             "synthetic labels (rel/unc/unrel)": "/".join(str(int((blab == x).sum())) for x in ("reliable", "uncertain", "unreliable")),
+            "null labels (rel/unc/unrel)": ("/".join(str(int(sum(v["reliability"] == x for v in nul.values())))
+                                                     for x in ("reliable", "uncertain", "unreliable")) if nul else "not run"),
             "minutes per tomogram": np.mean([v.get("seconds", np.nan) for v in iso.values()]) / 60,
         }
         rows.append(row)
