@@ -101,7 +101,7 @@ The aligned volumes (MRC, about 2 GB) are not in git. To rebuild them, run `expo
 ## Reproduce
 
 ```bash
-pip install -e .            # Python ≥3.10; CPU only
+pip install -e ".[test]"    # Python ≥3.11; CPU only. Add ",learned" for the CNN channel (torch)
 # 1. data: streams the Zenodo archives and stops early (needs ~5 GB, not the 40–117 GB archives)
 python scripts/fetch_zenodo.py --sets medium_isonet high_isonet --out data
 LOW=$(ls data/medium_isonet/*.mrc)
@@ -121,7 +121,7 @@ python scripts/run_alignment.py --low data/low_isonet/*.mrc --high "$LOW" --out 
 The joint fit takes about 3–5 minutes per tomogram on a GitHub Actions CPU runner. The GitHub Actions workflows in
 `.github/workflows/` run the same steps: `joint-fit.yml`, `joint-fit-robust.yml` (raw/deconv) and `low-medium.yml`.
 
-Tests: `pytest tests/`. They cover recovery of known transforms on synthetic data, the joint fit, the export
+Tests: `pytest tests/` (about 80 s; checked on a fresh clone with Python 3.13). They cover recovery of known transforms on synthetic data, the joint fit, the export
 line-up and the occupied-area exclusion.
 
 ## Code
