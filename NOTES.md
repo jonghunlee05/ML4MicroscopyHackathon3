@@ -246,6 +246,12 @@ fused 17.7. Every channel finds the reference position for all 12. Slab alone he
   correct (≤ 4 nm) reliable synthetic cases is demoted. Also reported: agreement rate on null tomograms
   (high agreement there = the check discriminates little).
 - IsoNet, run locally before the GitHub run (51 s, CPU): all 14 agree (0.6–2.4 voxels), labels unchanged.
+- **Result (run 50058841320): passes the rule, no label changes.** Real: all 14 agree on IsoNet, raw and
+  deconvolved (max 2.5 voxels), nothing demoted. Synthetic: all 24 agree (median 0.7, max 1.9 voxels), 0 of
+  22 correct reliable demoted. Null: 0 of 28 agree (learned peak 108–1100+ voxels from the placed box, median
+  539), so a placement with no real match would be caught. Limit: the one synthetic miss (bench_c25_03,
+  261 nm off, unreliable) is also the learned model's best peak, so it does not catch a look-alike spot
+  that fools both.
 
 ## Compute notes / gotchas
 - GitHub `workflow_dispatch` needs the workflow on the default branch → we trigger by pushing `.github/*.trigger` files.
