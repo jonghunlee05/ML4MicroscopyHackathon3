@@ -262,6 +262,33 @@ fused 17.7. Every channel finds the reference position for all 12. Slab alone he
 - Clean-copy check re-run on the final pipeline (run 50064076184; README install with torch): 18/18 tests,
   ts_003 / ts_012 within 0.007 / 0.011 nm of the committed final results, same labels, learned check 1.73 / 0.97 vox.
 
+## Depth-bottleneck variants (GitHub Actions `depth-ideas.yml`, run 50077335503)
+- Bottleneck found before the run: x/y agree within ~3 nm across reconstructions for all 14; the
+  disagreement is depth (ts_010 20 nm in z). Ideas from docs/registration_bottlenecks_and_next_steps.docx plus a
+  physics forward model, each a flag on top of the final pipeline (`depth_ideas.py`): multi-slab 2.5D evidence
+  (`--channels ... slab`), physics transfer (`--spectral-match`), 3D MIND (`--mind3d-weight 0.33`), specimen mask
+  (`--specimen`), patch-robust NCC (`--patch-ncc`), joint registration across reconstructions
+  (`--joint-high-dirs`). Labels with the three tests only (`--no-learned-check`), like the baseline rows.
+- Same adoption rule as before: reliable cross-rec max ≤ 4 nm, ≥ 23/24 synthetic within 4 nm, synthetic
+  reliable max ≤ final (2.37 nm), 28/28 null unreliable. Report: results/depth_ideas/depth_report.md.
+- **Only patch-robust NCC passes**: 9/4/1, reliable cross-rec max 1.77 nm (final 3.78), placed-12 median 1.26 nm
+  (2.06), ts_010 cross-rec 45 → 5.9 nm, ts_006 8.0 → 4.1 nm (unreliable → uncertain), synthetic 23/24, reliable
+  max 2.33 nm, nulls 28/28, 6.1 min/tomogram. ts_010 restart spread still 25 nm (stays uncertain).
+- Fail: multi-slab 10/3/1 (cross-rec 10.4 nm), physics 10/3/1 (8.0 nm; synthetic max 3.37), specimen 9/4/1
+  (6.5 nm; 2.96), 3D MIND 8/5/1 (50.8 nm; 3.53; 22 min/tomogram). The 10-reliable variants again make ts_005
+  confident while it still moves 8–10 nm between reconstructions.
+- Joint across reconstructions: 11/2/1, every final-reliable tomogram within 3.7 nm of its final place,
+  uncertain restart spreads 4.5 → 0.2 (005) and 23 → 0.0 nm (010). Not adoptable: the cross-reconstruction check
+  is no longer independent and the benchmark has one reconstruction only.
+- Physics fit (all 14): blur ~0.6 voxel in-plane and in z, missing cone ±70–80°: the medium is not blurrier in
+  depth, so z-blur does not explain the depth problem.
+- Two-peak test (depth posterior of the final placements, j_pad, T 0.5): one mode for every tomogram (p ≥ 0.88);
+  the uncertain ones have a broad single peak (90% interval 12–16 nm vs 4–8 nm), not two depths. ts_010
+  deconvolved sits ~20 nm shallower, outside its interval.
+- Archive listing jobs broke off after 8–14 GB each (stream dropped); what was read holds reconstructions and
+  IsoNet files only, no tilt stacks (.st/.mdoc/.xf). Partial: results/depth_ideas/archive_listing.
+- Not adopted yet (needs approval); the final pipeline is unchanged.
+
 ## Compute notes / gotchas
 - GitHub `workflow_dispatch` needs the workflow on the default branch → we trigger by pushing `.github/*.trigger` files.
 - Zenodo data is cached between runs with `actions/cache` (`zenodo-isonet-v1`).
