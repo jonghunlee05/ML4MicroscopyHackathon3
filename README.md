@@ -24,6 +24,16 @@ that cannot match are labelled unreliable. Everything runs on CPU.
 *Figure 1. (a) The medium-magnification tomogram, projected through the specimen. (b) The region in the red
 box. (c) The high-magnification tomogram of that region (ts_003).*
 
+## Required outputs and where to find them
+
+The challenge asks for three outputs. Each is delivered as follows.
+
+| expected output | what we deliver | where |
+|---|---|---|
+| **1. Automated registration of multiscale datasets** | one command registers all 14 high-mag tomograms into the medium one, and the medium into the low one, with no manual input; a 4 × 4 transform and a reliability label per tomogram | Section 3; `scripts/run_joint_fit.py`; `results/joint_final_isonet/aligned/transforms.json` |
+| **2. Aligned 2D images and 3D volumes** | each high-mag tomogram resampled into the medium (and low) frame, the medium tomogram on each high-mag grid, a mosaic volume, 2D overlays and projections | Section 4, Figures 5–7; `scripts/export_aligned.py`; `results/joint_final_isonet/aligned/`, `results/low_frame/` |
+| **3. Quantitative assessment of accuracy and reliability** | true error on 48 synthetic tomograms with known pose, a null test on 28 that cannot match, consistency across three reconstructions, restart spread, and a reliability label for every placement | Sections 3.5 and 5, Figures 8–9; `results/benchmark/`, `results/hard_bench_final/` |
+
 ## 1. Introduction
 
 Correlating tomograms across magnifications lets a high-resolution view be interpreted in its cellular
@@ -58,6 +68,13 @@ to a medium-mag voxel, as in the starter code; `transforms.json` gives it in vox
 
 ![pipeline](docs/figures/paper/fig2_pipeline.png)
 *Figure 2. The pipeline.*
+
+![method](docs/figures/paper/fig2b_method.png)
+*Figure 3. Each step on real data (ts_003) with its equation. (a) Resampled and projected high-mag tomogram.
+(b) The three evidence maps. (c) The fused score S(u) over every position of the medium image; the circle marks
+the single peak (z ≈ 21). (d) In-plane rotation and scale of the confident free fits; the dashed lines are the
+shared values. (e) The 3D score J as the box is swept through depth. (f) The 4 × 4 patch weights of the
+patch-robust NCC. (g) The two label thresholds on the 14 real tomograms. (h) The placed box on the medium image.*
 
 **3.1 Preparation.** Each high-mag tomogram is resampled to 40 Å (factor 0.275). Both volumes are projected
 along z through the specimen slab, giving two top-down images.
@@ -109,8 +126,10 @@ chained into the low-mag frame by M(high→low) = M(medium→low) · M(high→me
 
 ## 4. Results
 
+### 4.1 Output 1: automated registration
+
 ![footprints](docs/figures/paper/fig3_footprints.png)
-*Figure 3. Placements on the medium tomogram (IsoNet), coloured by label.*
+*Figure 4. Placements on the medium tomogram (IsoNet), coloured by label.*
 
 | reconstruction | reliable | uncertain | unreliable | role |
 |---|---|---|---|---|
@@ -125,12 +144,18 @@ chained into the low-mag frame by M(high→low) = M(medium→low) · M(high→me
 | 006 | uncertain | 0.11 | consistent position, weak 3D match |
 | 008 | unreliable | 0.16 | weak match and no clear 2D winner (margin 2.8); candidate position only |
 
+### 4.2 Output 2: aligned 2D images and 3D volumes
+
 ![3d](docs/figures/paper/fig4_3d.png)
-*Figure 4. (a) The placements as 3D boxes over the medium image (z stretched ×3). (b) The depth range of each
+*Figure 5. (a) The placements as 3D boxes over the medium image (z stretched ×3). (b) The depth range of each
 tomogram; the dashed lines mark the specimen slab.*
 
+![aligned2d](docs/figures/paper/fig8_aligned2d.png)
+*Figure 6. Aligned 2D image (ts_011): (a) the medium tomogram, (b) the high-mag tomogram resampled into the
+same frame by its transform, (c) the mosaic. Membranes continue across the pasted edge.*
+
 ![orthoslices](docs/figures/paper/fig5_orthoslices.png)
-*Figure 5. One aligned pair (ts_003) in three orthogonal cuts. Membranes line up between (a) and (b) and run
+*Figure 7. One aligned pair (ts_003) in three orthogonal cuts. Membranes line up between (a) and (b) and run
 straight across the tiles of the checkerboard (c).*
 
 <img src="docs/figures/paper/rotate3d.gif" width="70%">
@@ -140,7 +165,7 @@ high-mag tomograms are exported into the low-mag frame (`results/low_frame/`).
 
 **Runtime.** About 3–5 minutes per tomogram on a GitHub Actions CPU runner (4 restarts included).
 
-## 5. Evaluation
+## 5. Output 3: accuracy and reliability
 
 There is no ground truth for the real data, so accuracy is assessed in three complementary ways.
 
@@ -168,7 +193,7 @@ unreliable (NCC ≤ 0.12, margin ≤ 1.4 against the threshold of 4).
 21 are labelled reliable, and 19 of those are within 4 nm; the worst reliable placement is 5.8 nm off.
 
 ![benchmark](docs/figures/paper/fig6_benchmark.png)
-*Figure 6. True error of every synthetic tomogram, by label. Dashed line: one medium voxel.*
+*Figure 8. True error of every synthetic tomogram, by label. Dashed line: one medium voxel.*
 
 **5.4 Consistency across reconstructions.** The whole pipeline was rerun on the raw and deconvolved
 reconstructions, and the worst-corner displacement of each box was measured against IsoNet. Reliable
@@ -176,7 +201,7 @@ placements move 0.4–1.8 nm, under half a medium voxel; uncertain ones move 4.1
 precision, not distance to the truth.
 
 ![crossrec](docs/figures/paper/fig7_crossrec.png)
-*Figure 7. Placement change between reconstructions, per tomogram. Dashed line: one medium voxel.*
+*Figure 9. Placement change between reconstructions, per tomogram. Dashed line: one medium voxel.*
 
 ## 6. What we tried
 

@@ -269,6 +269,169 @@ def fig_ortho(tomo="ts_003"):
 
 
 # ---------------------------------------------------------------------------------------------------
+def fig_method(rows, tomo="ts_003", which=("2d", "3d"), out="fig2b_method.png", figsize=(17, 10.5)):
+    """Method in eight panels: the data each step works on, and its equation."""
+    from hackathon_alignment.align import coarse_search_2d, downsample, voxel_size_zyx
+    from hackathon_alignment.channels import channel_map, fuse, intensity, membrane, mind, project
+    from hackathon_alignment.depth_ideas import patch_grid
+
+    res = json.loads((RES / "results.json").read_text())
+    name = next(k for k in res if f"_{tomo}_" in k)
+    r = res[name]
+    with mrcfile.mmap(MEDIUM, permissive=True) as m:
+        med = np.asarray(m.data, dtype=np.float32)
+    high_path = HIGH_DIR / f"{name}.mrc"
+    with mrcfile.open(high_path, permissive=True) as m:
+        high = np.asarray(m.data, dtype=np.float32)
+    sc = voxel_size_zyx(str(high_path)) / voxel_size_zyx(MEDIUM) * r["relative_scale"]
+    small = downsample(high, sc)
+    t2d = project(small)
+    L = project(med, (0, SPECIMEN_Z))
+    ang = [r["in_plane_angle_deg"]]
+    maps = [coarse_search_2d(intensity(L), intensity(t2d), ang)["best_map"],
+            coarse_search_2d(membrane(L), membrane(t2d), ang)["best_map"],
+            channel_map(mind(L), mind(t2d), ang)["best_map"]]
+    S = fuse(maps)
+    free = json.loads(Path("results/v5_free_isonet/results.json").read_text())
+    scan = json.loads(Path("results/depth_scan_final_isonet/depth_scan.json").read_text())[name]
+    summ = {row["name"]: row for row in csv.DictReader(open(RES / "summary.csv"))}
+
+    fig = plt.figure(figsize=figsize)
+    both = len(which) == 2
+    if both:
+        gs = fig.add_gridspec(4, 4, height_ratios=[1, 0.5, 1, 0.5], hspace=0.3, wspace=0.45, top=0.93, bottom=0.02, left=0.04, right=0.98)
+    else:
+        gs = fig.add_gridspec(2, 4, height_ratios=[1, 0.42], hspace=0.22, wspace=0.45, top=0.93, bottom=0.0, left=0.05, right=0.98)
+    R2 = 0
+    R3 = 2 if both else 0
+
+    def eq(col, row, text):
+        a = fig.add_subplot(gs[row, col]); a.axis("off")
+        a.text(0.0, 0.95, text, va="top", fontsize=10.5, linespacing=1.8, transform=a.transAxes)
+
+    if "2d" in which:
+        # (a) prepare
+        a = fig.add_subplot(gs[R2, 0])
+        a.imshow(flat(t2d, 15), cmap="gray"); a.set_xticks([]); a.set_yticks([])
+        a.set_title("(a) Prepare: resample and project")
+        eq(0, R2+1, r"$s = \frac{11\,\mathrm{\AA}}{40\,\mathrm{\AA}}\cdot\hat{s} \approx 0.275 \times 1.035$" "\n"
+                 r"$I(x,y) = \sum_{z \in \mathrm{slab}} V(x,y,z)$")
+        # (b) evidence maps
+        a = fig.add_subplot(gs[R2, 1])
+        h = t2d.shape[0]
+        strip = np.hstack([norm(intensity(t2d)), np.ones((h, 6)), norm(membrane(t2d), (50, 99.5)), np.ones((h, 6)), norm(mind(t2d)[0])])
+        a.imshow(strip, cmap="gray"); a.set_xticks([(h + 6) * k + h / 2 for k in range(3)], ["intensity", "membrane", "MIND"]); a.set_yticks([])
+        a.set_title("(b) Three evidence maps")
+        eq(1, R2+1, r"membrane: Sato ridge filter, $\sigma \in \{1, 1.5, 2\}$" "\n"
+                 r"MIND: $\exp(-D(p,r)\,/\,V(p))$, 4 offsets $r$")
+        # (c) FFT search
+        a = fig.add_subplot(gs[R2, 2])
+        full = np.full(L.shape, np.nan); rad = (S.shape[0] - L.shape[0]) // -2
+        full[rad:rad + S.shape[0], rad:rad + S.shape[1]] = S
+        iy, ix = np.unravel_index(np.nanargmax(full), full.shape)
+        from scipy.ndimage import maximum_filter
+        sm = maximum_filter(np.nan_to_num(full, nan=0.0), 25)  # widen peaks so they survive display scaling
+        im = a.imshow(sm, cmap="viridis", vmin=0, vmax=np.nanmax(full)); a.plot(ix, iy, "o", ms=16, mfc="none", mec="r", mew=1.5)
+        fig.colorbar(im, ax=a, fraction=0.046, pad=0.02)
+        a.set_xticks([]); a.set_yticks([]); a.set_title("(c) Fused score S(u) (peaks widened)")
+        eq(2, R2+1, r"$\mathrm{NCC}_c(u) = \frac{\langle (I_c - \bar I_c)(T_c - \bar T_c) \rangle_{m,u}}{\sigma_{I_c}\,\sigma_{T_c}}$, all $u$ via FFT" "\n"
+                 r"$S(u) = \frac{1}{3}\sum_c z(\mathrm{NCC}_c(u))$" "\n"
+                 r"margin $\Delta = S_\mathrm{best} - S_\mathrm{runner\,up}$")
+        # (d) shared geometry
+        a = fig.add_subplot(gs[R2, 3])
+        ok = [v for v in free.values() if abs(v["in_plane_angle_deg"]) < 10]
+        th = [v["in_plane_angle_deg"] for v in ok]; scl = [v["relative_scale"] for v in ok]
+        a.scatter(th, scl, label="free fits (|θ| < 10°)")
+        a.axvline(1.07, color="k", ls="--", lw=0.8); a.axhline(1.035, color="k", ls="--", lw=0.8)
+        a.set_xlabel("in-plane rotation (°)"); a.set_ylabel("scale"); a.set_title("(d) Shared geometry"); a.legend()
+        eq(3, R2+1, r"$\theta_i \leftarrow \mathrm{median}_{j \neq i}\,\theta_j = 1.07° \pm 0.17°$" "\n"
+                 r"$s_i \leftarrow \mathrm{median}_{j \neq i}\,s_j = 1.035 \pm 0.003$")
+
+    if "3d" in which:
+        # (e) depth sweep
+        a = fig.add_subplot(gs[R3, 0])
+        z = np.array(scan["z"]) * 4; J = np.array([np.nan if v is None else v for v in scan["hyps"]["final"]["curves"]["j_pad"]], float)
+        a.plot(z, J); a.axvline(float(scan["hyps"]["final"]["z_fit"]) * 4, color="r", ls="--", lw=1, label="fitted depth")
+        a.set_xlabel("depth of box top (nm)"); a.set_ylabel("J"); a.set_title("(e) Depth sweep"); a.legend()
+        eq(0, R3+1, r"$J = \frac{1}{2}\,z(\mathrm{NCC_{patch}}) + \frac{1}{2}\,z(\mathrm{NGF})$" "\n"
+                 r"$z(\cdot)$: vs 16 wrong poses; overhang $\times\frac{1}{2}$" "\n"
+                 r"Powell over $(\theta, \phi_y, \phi_x, t_x, t_y, t_z, s)$")
+        # (f) patch NCC weights
+        a = fig.add_subplot(gs[R3, 1])
+        sl, w = patch_grid(small)
+        a.imshow(flat(small[small.shape[0] // 2], 15), cmap="gray")
+        n = int(round(np.sqrt(len(w)))); ph, pw = small.shape[1] / n, small.shape[2] / n
+        for k, wk in enumerate(w):
+            y0, x0 = (k // n) * ph, (k % n) * pw
+            a.add_patch(Rectangle((x0, y0), pw, ph, fill=False, ec="y", lw=0.8))
+            a.text(x0 + pw / 2, y0 + ph / 2, f"{wk:.2f}", color="w", ha="center", va="center", fontsize=8, bbox=dict(fc="k", alpha=0.5, lw=0, pad=1))
+        a.set_xticks([]); a.set_yticks([]); a.set_title("(f) Patch weights $w_k$ (4 × 4)")
+        eq(1, R3+1, r"$\mathrm{NCC_{patch}} = \sum_k w_k\,\mathrm{NCC}_k \,/ \sum_k w_k$" "\n"
+                 r"$w_k = \min(\mathrm{Var}(T_k),\ 2\,\mathrm{median})$" "\n"
+                 r"$\mathrm{NGF} = \left\langle \frac{(\nabla V\cdot\nabla T)^2}{(|\nabla V|^2+\epsilon_V^2)(|\nabla T|^2+\epsilon_T^2)} \right\rangle$")
+        # (g) label
+        a = fig.add_subplot(gs[R3, 2])
+        for k in LABELS:
+            pts = [(float(v["candidate_margin"]), float(v["ncc"])) for v in summ.values() if v["reliability"] == k]
+            if pts:
+                a.scatter(*zip(*pts), color=COLOR[k], label=k)
+        a.axhline(0.2, color="k", ls="--", lw=0.8); a.axvline(4, color="k", ls="--", lw=0.8)
+        a.set_xlabel("margin Δ"); a.set_ylabel("3D NCC"); a.set_title("(g) Reliability label"); a.legend(loc="lower right")
+        eq(2, R3+1, r"reliable $\Leftrightarrow$ NCC $\geq 0.2$ $\wedge$ $\Delta \geq 4$" "\n"
+                 r"$\wedge$ restart spread $\leq 4$ nm" "\n"
+                 r"$\wedge$ $d_\mathrm{CNN} \leq 16$ nm (Siamese CNN)")
+        # (h) output
+        a = fig.add_subplot(gs[R3, 3])
+        C = next(rr for rr in rows if rr["short"] == tomo)["C"]
+        pad = 40
+        y0, y1 = int(C[:, 1].min()) - pad, int(C[:, 1].max()) + pad
+        x0, x1 = int(C[:, 2].min()) - pad, int(C[:, 2].max()) + pad
+        a.imshow(flat(L[y0:y1, x0:x1], 15), cmap="gray", extent=(x0, x1, y1, y0))
+        P = C[[0, 1, 3, 2]][:, [2, 1]]
+        a.add_patch(Polygon(P, closed=True, fill=False, ec="r", lw=1.5))
+        a.set_xticks([]); a.set_yticks([]); a.set_title(f"(h) Output: placed box ({tomo})")
+        eq(3, R3+1, r"$p_m = M_{h \to m}\,p_h$ (4 × 4, zyx)" "\n"
+                 r"resample: $V_h(M^{-1} p_m)$ into the medium grid" "\n"
+                 r"$M_{h \to l} = M_{m \to l}\,M_{h \to m}$")
+
+    if both:
+        fig.text(0.01, 0.985, "2D: where on the medium image", fontsize=13, weight="bold", va="top")
+        y3 = fig.axes[-2].get_position().y1
+        fig.text(0.01, y3 + 0.045, "3D: depth, tilt and scale, then the label", fontsize=13, weight="bold", va="bottom")
+    save(fig, out)
+
+
+def fig_aligned2d(tomo="ts_011"):
+    """Aligned 2D images: the medium image, the high-mag tomogram resampled into it, and the mosaic."""
+    t = json.loads((RES / "aligned" / "transforms.json").read_text())["tomograms"]
+    name = next(k for k in t if f"_{tomo}_" in k)
+    e = t[name]
+    (z0, y0, x0), (dz, dy, dx) = e["footprint_start_low_zyx"], e["footprint_shape_low_zyx"]
+    pad = 40
+    with mrcfile.mmap(MEDIUM, permissive=True) as m:
+        med = np.asarray(m.data[max(z0, 0):z0 + dz, y0 - pad:y0 + dy + pad, x0 - pad:x0 + dx + pad], np.float32).mean(0)
+    with mrcfile.mmap(RES / "aligned" / "mosaic_low_frame.mrc", permissive=True) as m:
+        mos = np.asarray(m.data[max(z0, 0):z0 + dz, y0 - pad:y0 + dy + pad, x0 - pad:x0 + dx + pad], np.float32).mean(0)
+    with mrcfile.mmap(RES / "aligned" / "high_in_low_frame" / f"{name}.mrc", permissive=True) as m:
+        hi = np.asarray(m.data, np.float32)
+    hi2 = np.where(hi == 0, np.nan, hi).astype(np.float32)
+    hip = np.nanmean(hi2, 0)
+    canvas = np.full(med.shape, np.nan, np.float32)
+    canvas[pad:pad + hip.shape[0], pad:pad + hip.shape[1]] = hip
+    fig, ax = plt.subplots(1, 3, figsize=(13, 4.6))
+    ax[0].imshow(flat(med, 15), cmap="gray"); ax[0].set_title(f"(a) Medium tomogram ({tomo} region)")
+    good = np.isfinite(canvas)
+    show = np.full(canvas.shape, np.nan); show[good] = norm(canvas[good])
+    ax[1].imshow(show, cmap="gray"); ax[1].set_title("(b) High-mag tomogram, resampled into (a)")
+    ax[2].imshow(flat(mos, 15), cmap="gray"); ax[2].contour(good, [0.5], colors="r", linewidths=1)
+    ax[2].set_title("(c) Mosaic: (b) pasted into (a)")
+    for a in ax:
+        a.set_xticks([]); a.set_yticks([])
+    fig.tight_layout()
+    save(fig, "fig8_aligned2d.png")
+
+
+# ---------------------------------------------------------------------------------------------------
 def fig_benchmark():
     std = [r for r in csv.DictReader(open("results/benchmark/benchmark_summary.csv")) if r["kind"] == "synthetic"]
     hard = list(csv.DictReader(open("results/hard_bench_final/benchmark_summary.csv")))
@@ -323,6 +486,10 @@ def main():
     fig_ortho()
     fig_benchmark()
     fig_crossrec()
+    fig_method(rows)
+    fig_method(rows, which=("2d",), out="fig2c_method_2d.png", figsize=(13.5, 5.2))
+    fig_method(rows, which=("3d",), out="fig2d_method_3d.png", figsize=(13.5, 5.2))
+    fig_aligned2d()
     if not a.no_video:
         video_3d(rows, proj)
 
