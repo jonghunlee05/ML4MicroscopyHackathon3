@@ -16,18 +16,18 @@
   },
   {
     "time": "0:37-0:50",
-    "show": "Pipeline diagram.",
-    "say": "The pipeline has a 2D stage that finds where on the medium image, a 3D stage that finds depth, tilt and scale, and a label stage that decides how much to trust each answer."
+    "show": "Architecture: eight boxes, each with real data and its equation.",
+    "say": "Here is the architecture. Each box shows what the step sees on real data, and the equation it computes. The top row finds where on the medium image; the bottom row finds depth, tilt and scale, then decides how much to trust each answer."
   },
   {
     "time": "0:50-1:12",
-    "show": "2D method panels (a) to (d), left to right.",
+    "show": "Top row of the architecture: input, prepare, 2D search, shared geometry.",
     "say": "In 2D, we resample the high-mag tomogram to forty angstrom and project both through the specimen. We compute three evidence maps: intensity, a membrane filter and MIND. A masked normalised cross-correlation, computed with the FFT, scores every position at once, and the fused score has a single clear peak. All fourteen share one fitted rotation and scale."
   },
   {
     "time": "1:12-1:35",
-    "show": "3D method panels (e) to (h).",
-    "say": "In 3D, we sweep the depth and refine seven parameters to maximise J: half patch-weighted correlation and half normalised gradient fields, each standardised against wrong poses. A placement is reliable only if the match is strong, the depth unique, four restarts agree within four nanometres, and a CNN trained without high-mag data agrees."
+    "show": "Bottom row: learned check, 3D refinement, label, output.",
+    "say": "In 3D, we sweep the depth and refine seven parameters to maximise J: half patch-weighted correlation and half normalised gradient fields, each standardised against wrong poses. A placement is reliable only if the match is strong, the 2D peak clearly beats the runner-up, four restarts agree within four nanometres, and a CNN trained without high-mag data agrees."
   },
   {
     "time": "1:35-1:47",

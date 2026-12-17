@@ -3,6 +3,7 @@ defaults. Writes docs/figures/paper/:
 
   fig1_data.png          medium tomogram, one region of it, and the high-mag tomogram of that region
   fig2_pipeline.png      the pipeline
+  fig2_architecture.png  the pipeline with real data and the equation of every step
   fig3_footprints.png    the 14 placements on the medium tomogram, by label
   fig4_3d.png            the placements as 3D boxes over the medium image, and the depth range of each
   fig5_orthoslices.png   orthogonal cuts through one aligned pair
@@ -110,7 +111,7 @@ def fig_pipeline():
         ("2  2D search", ["FFT masked NCC over", "all positions, ±3°", "", "intensity, membrane", "and MIND maps,", "z-scored and fused"]),
         ("3  Shared geometry", ["one rotation + scale", "for all 14 tomograms", "", "1.07° ± 0.17°", "×1.035 ± 0.003"]),
         ("4  3D refinement", ["depth sweep, then", "Powell, 7 parameters", "", "½ patch NCC + ½ NGF;", "overhang counts ½"]),
-        ("5  Label", ["NCC ≥ 0.2", "depth margin ≥ 4", "4 restarts ≤ 4 nm", "CNN agrees ≤ 16 nm", "", "reliable / uncertain /", "unreliable"]),
+        ("5  Label", ["NCC ≥ 0.2", "2D margin ≥ 4 z", "4 restarts ≤ 4 nm", "CNN agrees ≤ 16 nm", "", "reliable / uncertain /", "unreliable"]),
         ("Output", ["4×4 transform each", "aligned 3D volumes", "mosaic", "chain to low mag"]),
     ]
     for x, (t, l) in zip(xs, content):
@@ -165,6 +166,212 @@ def fig_pipeline_slide():
     arrow([(xs[1] + 0.3, y1), (xs[1] + 0.3, mid + 0.12), (xs[0] + w / 2, mid + 0.12), (xs[0] + w / 2, y2 + h)])
     arrow([(xs[0] + w / 2, y2), (xs[0] + w / 2, 0.25), (xs[2] + w / 2, 0.25), (xs[2] + w / 2, y2)])
     save(fig, "fig2_pipeline_slide.png")
+
+
+# ---------------------------------------------------------------------------------------------------
+def fig_architecture(rows, proj, tomo="ts_003"):
+    """The pipeline as eight stage boxes, each with what the step sees (real data, one tomogram)
+    and the equation it computes. Laid out 16:9 so the same image serves README, summary and deck."""
+    from scipy.ndimage import maximum_filter
+
+    from hackathon_alignment.align import coarse_search_2d, downsample, voxel_size_zyx
+    from hackathon_alignment.channels import channel_map, fuse, intensity, membrane, mind, project, zscore_map
+    from hackathon_alignment.depth_ideas import patch_grid
+    from hackathon_alignment.learned import learned_score_map, load_model, prep
+
+    res = json.loads((RES / "results.json").read_text())
+    name = next(k for k in res if f"_{tomo}_" in k)
+    r = res[name]
+    with mrcfile.mmap(MEDIUM, permissive=True) as m:
+        med = np.asarray(m.data, dtype=np.float32)
+    high_path = HIGH_DIR / f"{name}.mrc"
+    with mrcfile.open(high_path, permissive=True) as m:
+        high = np.asarray(m.data, dtype=np.float32)
+    sc = voxel_size_zyx(str(high_path)) / voxel_size_zyx(MEDIUM) * r["relative_scale"]
+    small = downsample(high, sc)
+    t2d = project(small)
+    L = project(med, (0, SPECIMEN_Z))
+    ang = [r["in_plane_angle_deg"]]
+    maps = [coarse_search_2d(intensity(L), intensity(t2d), ang)["best_map"],
+            coarse_search_2d(membrane(L), membrane(t2d), ang)["best_map"],
+            channel_map(mind(L), mind(t2d), ang)["best_map"]]
+    S = fuse(maps)
+    free = json.loads(Path("results/v5_free_isonet/results.json").read_text())
+    scan = json.loads(Path("results/depth_scan_final_isonet/depth_scan.json").read_text())[name]
+    summ = {row["name"]: row for row in csv.DictReader(open(RES / "summary.csv"))}
+    chk = json.loads(Path("results/learned_check/isonet.json").read_text())[name]
+    model = load_model("results/improvements/learned_synthetic/learned_synthetic.pt", device="cpu")
+    prior = r["extra"]["prior"]; flip = r["flip"]
+    angles = prior["angle"] + np.arange(-3, 3 + 1e-9, 0.5)
+    tl = project(downsample(high, sc / r["relative_scale"] * prior["rel_scale"]))[::int(flip[1]), ::int(flip[2])]
+    lmap, lrad = learned_score_map(model, prep(L), prep(tl), angles, device="cpu")
+    lz = zscore_map(lmap)
+    C = next(rr for rr in rows if rr["short"] == tomo)["C"]
+
+    FW, FH = 16.0, 9.6
+    fig = plt.figure(figsize=(FW, FH))
+    bg = fig.add_axes([0, 0, 1, 1]); bg.set_xlim(0, FW); bg.set_ylim(0, FH); bg.axis("off")
+
+    def ax_at(x, y, w, h):
+        a = fig.add_axes([x / FW, y / FH, w / FW, h / FH]); a.set_xticks([]); a.set_yticks([])
+        return a
+
+    def plot_at(x, y, w, h):  # leaves room for tick labels
+        return fig.add_axes([(x + 0.42) / FW, (y + 0.36) / FH, (w - 0.5) / FW, (h - 0.42) / FH])
+
+    def arrow(pts, lw=1.2):
+        for a, b in zip(pts[:-2], pts[1:-1]):
+            bg.plot([a[0], b[0]], [a[1], b[1]], color="black", lw=lw)
+        bg.add_patch(FancyArrowPatch(pts[-2], pts[-1], arrowstyle="-|>", mutation_scale=14, lw=lw, color="black"))
+
+    W, G, H = 3.6, 0.45, 4.25
+    xs = [0.15 + k * (W + G) for k in range(4)]
+    Y1, Y2 = 5.25, 0.55
+    IMG_B, IMG_T = 1.4, H - 0.55  # image band inside a box, from its bottom
+
+    def stage(x, y, title, eqs, fill="white", dashed=False):
+        bg.add_patch(Rectangle((x, y), W, H, fc=fill, ec="black", lw=1.2, ls="--" if dashed else "-"))
+        bg.text(x + 0.12, y + H - 0.14, title, va="top", fontsize=13.5, weight="bold")
+        bg.text(x + 0.12, y + IMG_B - 0.12, eqs, va="top", fontsize=11, linespacing=1.75)
+
+    def crop_box(img, pad=40):
+        y0, y1 = int(C[:, 1].min()) - pad, int(C[:, 1].max()) + pad
+        x0, x1 = int(C[:, 2].min()) - pad, int(C[:, 2].max()) + pad
+        return img[y0:y1, x0:x1], (x0, x1, y1, y0)
+
+    ih = IMG_T - IMG_B  # image band height
+    # --- Input ---------------------------------------------------------------------------------
+    x, y = xs[0], Y1
+    stage(x, y, "Input", "unknown per tomogram: $M_{h\\to m}$, 7 numbers\n"
+          "$(\\theta,\\ \\phi_y,\\ \\phi_x,\\ t_x,\\ t_y,\\ t_z,\\ s)$\nrotation, 2 tilts, 3D shift, scale")
+    hw = (W - 0.36) / 2
+    a = ax_at(x + 0.12, y + IMG_B + 0.25, hw, ih - 0.25)
+    a.imshow(flat(proj, 40), cmap="gray")
+    y0, y1, x0, x1 = C[:, 1].min(), C[:, 1].max(), C[:, 2].min(), C[:, 2].max()
+    a.add_patch(Rectangle((x0, y0), x1 - x0, y1 - y0, fill=False, ec="r", lw=1.2))
+    a.set_xlabel("medium, 40 Å, 4.5 µm", fontsize=9.5)
+    a = ax_at(x + 0.24 + hw, y + IMG_B + 0.25, hw, ih - 0.25)
+    nz = high.shape[0]
+    a.imshow(flat(high[nz // 2 - 5:nz // 2 + 5].mean(0), 40), cmap="gray")
+    a.set_xlabel(f"high ×14, 11 Å, 0.6 µm", fontsize=9.5)
+    # --- 1 Prepare -----------------------------------------------------------------------------
+    x = xs[1]
+    stage(x, y, "1  Prepare", "$s = \\frac{11\\,\\mathrm{\\AA}}{40\\,\\mathrm{\\AA}}\\,\\hat s \\approx 0.275\\times 1.035$\n"
+          "$I(x,y) = \\sum_{z\\,\\in\\,\\mathrm{slab}} V(x,y,z)$")
+    a = ax_at(x + 0.12, y + IMG_B + 0.25, hw, ih - 0.25)
+    a.imshow(flat(t2d, 15), cmap="gray"); a.set_xlabel("high, at 40 Å, projected", fontsize=9.5)
+    a = ax_at(x + 0.24 + hw, y + IMG_B + 0.25, hw, ih - 0.25)
+    a.imshow(flat(crop_box(L)[0], 15), cmap="gray"); a.set_xlabel("medium slab, projected", fontsize=9.5)
+    # --- 2 2D search ---------------------------------------------------------------------------
+    x = xs[2]
+    stage(x, y, "2  2D search (FFT)", "$\\mathrm{NCC}_c(u)$ for every shift $u$ via FFT\n"
+          "$S(u) = \\frac{1}{3}\\sum_{c} z\\left(\\mathrm{NCC}_c(u)\\right)$\n"
+          "$u^* = \\arg\\max_u S$,  margin $\\Delta = S(u^*) - S_{2\\mathrm{nd}}$")
+    mh = (ih - 0.1) / 3
+    labs = ["intensity", "membrane", "MIND"]
+    ims = [norm(intensity(t2d)), norm(membrane(t2d), (50, 99.5)), norm(mind(t2d)[0])]
+    for k in range(3):
+        a = ax_at(x + 0.12, y + IMG_T - (k + 1) * mh - k * 0.05 + 0.05, mh, mh)
+        a.imshow(ims[k], cmap="gray")
+        a.text(0.03, 0.97, labs[k], transform=a.transAxes, va="top", fontsize=8, bbox=dict(fc="white", lw=0, pad=1.5))
+    full = np.full(L.shape, np.nan); rad = (S.shape[0] - L.shape[0]) // -2
+    full[rad:rad + S.shape[0], rad:rad + S.shape[1]] = S
+    iy, ix = np.unravel_index(np.nanargmax(full), full.shape)
+    a = ax_at(x + 0.12 + mh + 0.3, y + IMG_B + 0.25, W - mh - 0.54, ih - 0.25)
+    v = full[rad:rad + S.shape[0], rad:rad + S.shape[1]]
+    a.imshow(maximum_filter(v, 19), cmap="viridis", vmin=np.median(v), vmax=np.nanmax(v))
+    ix, iy = ix - rad, iy - rad
+    a.plot(ix, iy, "o", ms=14, mfc="none", mec="r", mew=1.5)
+    a.set_xlabel(f"fused score $S(u)$: peak {np.nanmax(full):.0f} z", fontsize=9.5)
+    bg.annotate("", xy=(x + 0.12 + mh + 0.28, y + IMG_B + ih / 2), xytext=(x + 0.14 + mh, y + IMG_B + ih / 2),
+                arrowprops=dict(arrowstyle="-|>", lw=1, color="black"))
+    # --- 3 Shared geometry ---------------------------------------------------------------------
+    x = xs[3]
+    stage(x, y, "3  Shared geometry", "$\\theta_i \\leftarrow \\mathrm{median}_{j\\neq i}\\,\\theta_j = 1.07° \\pm 0.17°$\n"
+          "$s_i \\leftarrow \\mathrm{median}_{j\\neq i}\\,s_j = 1.035 \\pm 0.003$\n(one lamella, one microscope)")
+    a = plot_at(x + 0.25, y + IMG_B, W - 0.35, ih + 0.05)
+    ok = [v for v in free.values() if abs(v["in_plane_angle_deg"]) < 10]
+    a.scatter([v["in_plane_angle_deg"] for v in ok], [v["relative_scale"] for v in ok], s=18)
+    a.axvline(1.07, color="k", ls="--", lw=0.8); a.axhline(1.035, color="k", ls="--", lw=0.8)
+    a.set_xlabel("rotation θ (°), free fit per tomogram", fontsize=9); a.set_ylabel("scale", fontsize=9)
+    a.tick_params(labelsize=8)
+
+    # --- Learned check -------------------------------------------------------------------------
+    x, y = xs[0], Y2
+    stage(x, y, "Learned check (Siamese CNN)",
+          "$u_\\mathrm{CNN} = \\arg\\max_u \\sum_c\\, f^{\\,l}_c(I) \\star f^{\\,h}_c(T)$\n"
+          "$d_\\mathrm{CNN} = |u_\\mathrm{CNN} - u^*|$\ntrained on medium-mag data only",
+          fill="0.93", dashed=True)
+    qs = ih - 0.25
+    a = ax_at(x + (W - qs) / 2, y + IMG_B + 0.25, qs, qs)
+    a.imshow(maximum_filter(lz, 19), cmap="viridis", vmin=np.median(lz), vmax=lz.max())
+    py, px = np.array(chk["learned_peak_yx"]) - lrad; qy, qx = np.array(chk["placed_yx"]) - lrad
+    a.plot(px, py, "o", ms=14, mfc="none", mec="r", mew=1.5)
+    a.plot(qx, qy, "+", ms=10, color="w", mew=1.5)
+    a.set_xlabel(f"CNN score map: peak (o) vs placed (+), {chk['dist_vox'] * 4:.0f} nm apart", fontsize=9.5)
+    # --- 4 3D refinement -----------------------------------------------------------------------
+    x = xs[1]
+    stage(x, y, "4  3D refinement",
+          "$J = \\frac{1}{2} z(\\mathrm{NCC_{patch}}) + \\frac{1}{2} z(\\mathrm{NGF})$, Powell, 7 params\n"
+          "$\\mathrm{NCC_{patch}} = \\sum_k w_k \\mathrm{NCC}_k / \\sum_k w_k$\n"
+          "$\\mathrm{NGF} = \\left\\langle \\frac{(\\nabla V \\cdot \\nabla T)^2}{(|\\nabla V|^2+\\epsilon_V^2)(|\\nabla T|^2+\\epsilon_T^2)} \\right\\rangle$")
+    pw = (W - 0.36) * 0.55
+    a = plot_at(x + 0.2, y + IMG_B, pw, ih + 0.05)
+    z = np.array(scan["z"]) * 4
+    J = np.array([np.nan if v is None else v for v in scan["hyps"]["final"]["curves"]["j_pad"]], float)
+    a.plot(z, J); a.axvline(float(scan["hyps"]["final"]["z_fit"]) * 4, color="r", ls="--", lw=1)
+    a.set_xlabel("depth (nm)", fontsize=9); a.set_ylabel("J", fontsize=9); a.tick_params(labelsize=8)
+    sl, wts = patch_grid(small)
+    qs = W - pw - 0.45
+    a = ax_at(x + pw + 0.33, y + IMG_B + 0.25 + (ih - 0.25 - qs) / 2, qs, qs)
+    a.imshow(flat(small[small.shape[0] // 2], 15), cmap="gray")
+    n = int(round(np.sqrt(len(wts)))); ph, pwd = small.shape[1] / n, small.shape[2] / n
+    for k, wk in enumerate(wts):
+        a.add_patch(Rectangle(((k % n) * pwd, (k // n) * ph), pwd, ph, fill=False, ec="y", lw=0.7))
+    a.set_xlabel("4×4 patches, weights $w_k$", fontsize=9)
+    # --- 5 Label -------------------------------------------------------------------------------
+    x = xs[2]
+    stage(x, y, "5  Label",
+          "reliable $\\Leftrightarrow$ NCC $\\geq 0.2$ $\\wedge$ $\\Delta \\geq 4$\n"
+          "$\\wedge$ restart spread $\\leq 4$ nm $\\wedge$ $d_\\mathrm{CNN} \\leq 16$ nm\n"
+          "2 of 3 pass, or CNN disagrees: uncertain\nfewer: unreliable")
+    a = plot_at(x + 0.1, y + IMG_B, W - 0.2, ih + 0.05)
+    for k in LABELS:
+        pts = [(float(v["candidate_margin"]), float(v["ncc"])) for v in summ.values() if v["reliability"] == k]
+        if pts:
+            a.scatter(*zip(*pts), color=COLOR[k], s=22, label=f"{k} ({len(pts)})")
+    a.axhline(0.2, color="k", ls="--", lw=0.8); a.axvline(4, color="k", ls="--", lw=0.8)
+    a.set_xlabel("2D margin Δ", fontsize=9); a.set_ylabel("3D NCC", fontsize=9); a.tick_params(labelsize=8)
+    a.legend(fontsize=8, loc="lower right")
+    # --- Output --------------------------------------------------------------------------------
+    x = xs[3]
+    stage(x, y, "Output",
+          "$p_m = M_{h\\to m}\\,p_h$  (4×4, per tomogram)\n"
+          "aligned volume: $V_h(M^{-1}_{h\\to m}\\,p_m)$\n"
+          "$M_{h\\to l} = M_{m\\to l}\\,M_{h\\to m}$")
+    img, ext = crop_box(L)
+    a = ax_at(x + 0.12, y + IMG_B + 0.25, W - 0.24, ih - 0.25)
+    a.imshow(flat(img, 15), cmap="gray", extent=ext, aspect="auto")
+    a.add_patch(Polygon(C[[0, 1, 3, 2]][:, [2, 1]], closed=True, fill=False, ec="r", lw=1.5))
+    a.set_xlabel(f"{tomo} placed in the medium tomogram", fontsize=9.5)
+
+    # --- arrows --------------------------------------------------------------------------------
+    for row_y in (Y1,):
+        for a_, b_ in zip(xs[:-1], xs[1:]):
+            arrow([(a_ + W, row_y + H / 2), (b_, row_y + H / 2)])
+    for a_, b_ in zip(xs[1:-1], xs[2:]):
+        arrow([(a_ + W, Y2 + H / 2), (b_, Y2 + H / 2)])
+    mid = (Y2 + H + Y1) / 2
+    arrow([(xs[3] + W / 2, Y1), (xs[3] + W / 2, mid), (xs[1] + W / 2, mid), (xs[1] + W / 2, Y2 + H)])
+    arrow([(xs[1] + 0.5, Y1), (xs[1] + 0.5, mid + 0.1), (xs[0] + W / 2, mid + 0.1), (xs[0] + W / 2, Y2 + H)])
+    arrow([(xs[0] + W / 2, Y2), (xs[0] + W / 2, 0.22), (xs[2] + W / 2, 0.22), (xs[2] + W / 2, Y2)])
+    bg.text(xs[2] + W / 2 + 0.1, mid + 0.03, "$\\theta, s$ fixed;  start at $u^*$", fontsize=10, va="bottom")
+    bg.text(xs[1] + W / 2 + 0.1, 0.25, "$d_\\mathrm{CNN}$", fontsize=10, va="bottom")
+    from matplotlib.transforms import Bbox
+    for nm, bb in [("fig2_architecture_2d.png", Bbox([[0.05, Y1 - 0.015], [FW - 0.05, Y1 + H + 0.08]])),
+                   ("fig2_architecture_3d.png", Bbox([[0.05, 0.12], [FW - 0.05, Y2 + H + 0.015]]))]:
+        fig.savefig(OUT / nm, dpi=DPI, bbox_inches=bb); print("wrote", OUT / nm)
+    save(fig, "fig2_architecture.png")
 
 
 # ---------------------------------------------------------------------------------------------------
@@ -481,6 +688,7 @@ def main():
     fig_data(rows, proj)
     fig_pipeline()
     fig_pipeline_slide()
+    fig_architecture(rows, proj)
     fig_footprints(rows, proj)
     fig_3d(rows, proj)
     fig_ortho()

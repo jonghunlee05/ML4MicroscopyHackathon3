@@ -86,18 +86,18 @@ const size = (f) => { const b = fs.readFileSync(f); return [b.readUInt32BE(16), 
   notes(s);
 
   // 4  pipeline
-  s = slide("Method: overview");
-  figure(s, "fig2_pipeline_slide.png", 0.5, 1.1, 9.0, 4.2, "Pipeline");
+  s = slide("Method: architecture");
+  figure(s, "fig2_architecture.png", 0.3, 0.85, 9.4, 4.7, "Architecture");
   notes(s);
 
   // 5  2D method
-  s = slide("Method: 2D search");
-  figure(s, "fig2c_method_2d.png", 0.2, 1.0, 9.6, 4.4, "Method 2D");
+  s = slide("Method: 2D search (top row)");
+  figure(s, "fig2_architecture_2d.png", 0.15, 1.2, 9.7, 4.2, "Architecture 2D");
   notes(s);
 
   // 6  3D method
-  s = slide("Method: 3D refinement and label");
-  figure(s, "fig2d_method_3d.png", 0.2, 1.0, 9.6, 4.4, "Method 3D");
+  s = slide("Method: 3D refinement and label (bottom row)");
+  figure(s, "fig2_architecture_3d.png", 0.15, 1.2, 9.7, 4.2, "Architecture 3D");
   notes(s);
 
   // 7  output 1

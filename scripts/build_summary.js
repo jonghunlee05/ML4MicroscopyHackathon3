@@ -65,10 +65,10 @@ const doc = new Document({
       num([t("2D search. ", { bold: true }), t("Each high-mag tomogram is resampled to the medium voxel size (×0.275) and both volumes are flattened through the specimen slab. An FFT masked cross-correlation scores every position over a ±3° angle window on three evidence maps (intensity, a membrane ridge filter and MIND local-structure descriptors), which are z-scored and fused.")]),
       num([t("Shared geometry. ", { bold: true }), t("All 14 tomograms come from one session, so one rotation and scale are fitted jointly (1.07° ± 0.17°, ×1.035 ± 0.003), with leave-one-out so no tomogram sets its own window.")]),
       num([t("3D refinement. ", { bold: true }), t("A depth sweep, then Powell optimisation of seven parameters (in-plane angle, two tilts, x, y, depth, scale) maximising ½ z(patch-robust NCC) + ½ z(normalised gradient fields); voxels hanging outside the medium volume count as half a mismatch.")]),
-      num([t("Trust label. ", { bold: true }), t("A placement is reliable only if the 3D match is strong (NCC ≥ 0.2), the depth is unique (margin ≥ 4 slices over the runner-up), four perturbed restarts agree within 4 nm, and a Siamese CNN trained only on medium-mag data independently finds the same spot within 16 nm. Otherwise it is uncertain or unreliable.")]),
+      num([t("Trust label. ", { bold: true }), t("A placement is reliable only if the 3D match is strong (NCC ≥ 0.2), the 2D position is unambiguous (fused score ≥ 4 z above the runner-up position), four perturbed restarts agree within 4 nm, and a Siamese CNN trained only on medium-mag data independently finds the same spot within 16 nm. Otherwise it is uncertain or unreliable.")]),
       num([t("Outputs. ", { bold: true }), t("A 4×4 transform per tomogram (voxel and Å units), resampled 3D volumes, a mosaic, and the chain M(high→low) = M(medium→low) · M(high→medium) into the low-mag frame.")]),
-      fig("paper/fig2_pipeline_slide.png", 2040, 820, 1.0, "Pipeline"),
-      cap("Figure 1. The pipeline: 2D search on three evidence maps, a shared geometry fit, 3D refinement and a reliability label that also requires the learned check to agree."),
+      fig("paper/fig2_architecture.png", 3240, 1960, 1.0, "Architecture"),
+      cap("Figure 1. Architecture, each step on real data (ts_003) with its equation. Top: 2D search on three evidence maps and the shared geometry. Bottom: 3D refinement, the reliability label, and the learned check (dashed), which must agree."),
 
       h("Results", { pageBreakBefore: true }),
       new Table({ width: { size: W, type: WidthType.DXA }, columnWidths: cols, rows: [

@@ -66,8 +66,8 @@ to a medium-mag voxel, as in the starter code; `transforms.json` gives it in vox
 
 ## 3. Methods
 
-![pipeline](docs/figures/paper/fig2_pipeline.png)
-*Figure 2. The pipeline.*
+![architecture](docs/figures/paper/fig2_architecture.png)
+*Figure 2. Architecture. Each box is one step, shown on real data (ts_003 unless noted) with the equation it computes. Top row (2D, where on the medium image): the inputs; resampling and projection; the FFT search over every shift u on three evidence maps, fused into one score S(u) whose single peak (circle) is the 2D placement u*; one rotation and scale shared by all 14 tomograms. Bottom row (3D, depth, tilt and scale, then trust): the score J as the box is swept through depth and the 4 × 4 patches of the patch-robust NCC; the label rule on all 14 tomograms; the placed box. The dashed box is the learned check: a Siamese CNN trained only on medium-mag data finds its own peak (circle) independently; it must land within 16 nm of the placement (+) for a reliable label.*
 
 ![method](docs/figures/paper/fig2b_method.png)
 *Figure 3. Each step on real data (ts_003) with its equation. (a) Resampled and projected high-mag tomogram.
