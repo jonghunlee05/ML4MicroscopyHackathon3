@@ -10,6 +10,7 @@ defaults. Writes docs/figures/paper/:
   fig6_benchmark.png     true error on the known-answer and harder benchmarks
   fig7_crossrec.png      placement change between reconstructions
   rotate3d.mp4           the 3D view turning (for the video)
+  depth_sweep.mp4        a sweep down through one placement, slice by slice (for the video)
 
 Usage: python scripts/make_paper_figures.py [--no-video]
 """
@@ -455,6 +456,57 @@ def video_3d(rows, proj, n=144, fps=24):
     anim.write(frames, "rotate3d", fps)
 
 
+def video_depth(rows, tomo="ts_003", fps=12, s=2.4, pad=70):
+    """Sweep down through one placement: the medium tomogram with the high-mag tomogram pasted in by the
+    fitted 3D transform, slice by slice, and a gauge of where the slice is in the specimen."""
+    sys.path.insert(0, str(Path(__file__).parent))
+    import make_3d_animation as anim
+    from scipy.ndimage import binary_dilation, map_coordinates
+    anim.OUT = OUT
+    r = next(r for r in rows if r["short"] == tomo)
+    M = np.asarray(json.loads((RES / "results.json").read_text())[r["name"]]["matrix"])
+    Minv = np.linalg.inv(M)
+    C = r["C"]
+    y0, y1 = int(C[:, 1].min()) - pad, int(np.ceil(C[:, 1].max())) + pad
+    x0, x1 = int(C[:, 2].min()) - pad, int(np.ceil(C[:, 2].max())) + pad
+    zlo, zhi = C[:, 0].min(), C[:, 0].max()
+    with mrcfile.mmap(MEDIUM, permissive=True) as m:
+        med = np.asarray(m.data[:SPECIMEN_Z + 2, y0:y1, x0:x1], dtype=np.float32)
+    with mrcfile.open(HIGH_DIR / f"{r['name']}.mrc", permissive=True) as m:
+        high = gaussian_filter(np.asarray(m.data, dtype=np.float32), 1.2)
+    mr, hr = np.percentile(med[:SPECIMEN_Z], [1, 99]), np.percentile(high, [1, 99])
+    sc = lambda a, rg: np.clip((a - rg[0]) / (rg[1] - rg[0]), 0, 1)
+    H, W = int((y1 - y0) * s), int((x1 - x0) * s)
+    yy, xx = np.mgrid[:H, :W]
+    my, mx = y0 + yy / s, x0 + xx / s
+    zs = np.arange(max(zlo, 0) - 4, zhi + 4, 0.5)
+    zs = np.concatenate([zs, zs[::-1]])
+    fig = plt.figure(figsize=(9.6, 5.6), dpi=110)
+    frames = []
+    for z in zs:
+        img = sc(map_coordinates(med, [np.full(yy.shape, z), yy / s, xx / s], order=1, mode="nearest"), mr)
+        p = (Minv @ np.stack([np.full(yy.shape, z), my, mx, np.ones(yy.shape)]).reshape(4, -1))[:3].reshape(3, H, W)
+        inside = np.all([(p[k] >= 0) & (p[k] <= HIGH_SHAPE[k] - 1) for k in range(3)], axis=0)
+        if inside.any():
+            img = np.where(inside, sc(map_coordinates(high, p, order=1, mode="nearest"), hr), img)
+        rgb = np.dstack([img] * 3)
+        rgb[binary_dilation(inside, iterations=3) & ~inside] = (1, 0, 0)
+        fig.clf()
+        ax = fig.add_axes([0.02, 0.04, 0.6, 0.84]); ax.imshow(rgb); ax.set_xticks([]); ax.set_yticks([])
+        state = "high-mag tomogram pasted in (red outline)" if inside.any() else "outside the high-mag tomogram"
+        ax.set_title(f"{tomo}, depth {z * 4:.0f} nm: {state}", fontsize=10)
+        g = fig.add_axes([0.72, 0.22, 0.22, 0.66])
+        g.axhspan(0, SPECIMEN_Z * 4, color="0.9", label="medium specimen")
+        g.axhspan(zlo * 4, zhi * 4, xmin=0.25, xmax=0.75, fc="none", ec="r", lw=1.5, label="high-mag box")
+        g.axhline(z * 4, color="k", lw=2, label="current slice")
+        g.set_ylim(SPECIMEN_Z * 4 + 10, min(zlo * 4, 0) - 10)
+        g.set_xticks([]); g.set_ylabel("depth (nm)")
+        g.legend(loc="upper center", bbox_to_anchor=(0.5, -0.02), fontsize=8)
+        frames.append(anim.frame_of(fig))
+    plt.close(fig)
+    anim.write(frames, "depth_sweep", fps)
+
+
 # ---------------------------------------------------------------------------------------------------
 def fig_ortho(tomo="ts_003"):
     name = next(p.stem for p in (RES / "aligned" / "low_in_high_frame").glob(f"*{tomo}*.mrc"))
@@ -700,6 +752,7 @@ def main():
     fig_aligned2d()
     if not a.no_video:
         video_3d(rows, proj)
+        video_depth(rows)
 
 
 if __name__ == "__main__":

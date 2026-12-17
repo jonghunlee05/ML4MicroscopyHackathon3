@@ -1,4 +1,4 @@
-// Plain thirteen-slide deck for the ~2.5-minute submission video: white slides, black text, the figures from
+// Plain fourteen-slide deck for the ~2.5-minute submission video: white slides, black text, the figures from
 // scripts/make_paper_figures.py. Narration: each slide's speaker notes and docs/video_script.md.
 // Run: NODE_PATH=<node_modules> node scripts/build_video_deck.js
 const fs = require("fs");
@@ -116,6 +116,14 @@ const size = (f) => { const b = fs.readFileSync(f); return [b.readUInt32BE(16), 
   const [vw, vh] = size(FIG + "rotate3d_cover.png");
   const vH = 4.4, vW = vH * vw / vh;
   s.addMedia({ type: "video", path: FIG + "rotate3d.mp4", cover, x: (10 - vW) / 2, y: 1.0, w: vW, h: vH, objectName: "3D rotation" });
+  notes(s);
+
+  // 9b  output 2: depth sweep video
+  s = slide("Output 2 · Depth sweep through ts_003");
+  const dcover = "image/png;base64," + fs.readFileSync(FIG + "depth_sweep_cover.png").toString("base64");
+  const [dw, dh] = size(FIG + "depth_sweep_cover.png");
+  const dH = 4.4, dW = dH * dw / dh;
+  s.addMedia({ type: "video", path: FIG + "depth_sweep.mp4", cover: dcover, x: (10 - dW) / 2, y: 1.0, w: dW, h: dH, objectName: "Depth sweep" });
   notes(s);
 
   // 10  output 2: orthoslices

@@ -160,6 +160,10 @@ straight across the tiles of the checkerboard (c).*
 
 <img src="docs/figures/paper/rotate3d.gif" width="70%">
 
+<img src="docs/figures/paper/depth_sweep.gif" width="70%">
+
+*Depth sweep through ts_003: the medium tomogram slice by slice, with the high-mag tomogram pasted in by its fitted 3D transform (red outline); the gauge shows the slice depth and the depth range of the box.*
+
 **Medium → low.** Rotation 2.1°, scale ×0.987, NCC 0.54, restart spread 0.3 nm. The medium tomogram and the
 high-mag tomograms are exported into the low-mag frame (`results/low_frame/`).
 

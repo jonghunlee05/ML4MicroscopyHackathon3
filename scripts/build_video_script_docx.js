@@ -15,7 +15,7 @@ const children = [
   new Paragraph({ spacing: { after: 60 }, children: [t("Multiscale Registration for Electron Tomograms · ML4Microscopy Hackathon 3, challenge 1.6", { color: "555555" })] }),
   new Paragraph({ spacing: { after: 60 }, children: [t("Jonghun Lee, Dithik Ilapperuma, Alexander Bluff", { color: "555555" })] }),
   new Paragraph({ spacing: { after: 240 }, border: { bottom: { style: BorderStyle.SINGLE, size: 4, color: "999999", space: 6 } },
-    children: [t(`${N.length} slides, ${words} words, about 2 min 55 s. Slides: docs/video_deck.pptx (the same text is in each slide's speaker notes). To record: Slide Show → Record, one block per slide. Slide 9 plays the 3D animation.`, { color: "555555" })] }),
+    children: [t(`${N.length} slides, ${words} words, about ${N[N.length - 1].time.split("-")[1]}. Slides: docs/video_deck.pptx (the same text is in each slide's speaker notes). To record: Slide Show → Record, one block per slide. Slides 9 and 10 play videos.`, { color: "555555" })] }),
 ];
 N.forEach((x, i) => {
   children.push(new Paragraph({ heading: HeadingLevel.HEADING_1, children: [t(`Slide ${i + 1}`), t(`   ${x.time}`, { color: "777777", bold: false })] }));
