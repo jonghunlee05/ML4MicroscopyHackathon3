@@ -201,8 +201,8 @@ from the truth, 19 of them within 4 nm; two are 4.1 and 5.8 nm off. One is *unce
 and 5 *uncertain* (4 of them 13–29 nm off). Patch NCC places three of those hard cases much better (21 → 6.3,
 13.5 → 5.8, 21 → 4.1 nm) but labels two of them *reliable*, and loses one case that was right (1.4 → 549 nm):
 smaller patches follow local warping more than the whole-box score does. Patch NCC is kept because it is
-clearly better on the real data and the standard benchmark; a patch-agreement check that could catch these
-cases is being tested (`scripts/patch_check.py`, `.github/workflows/patch-check.yml`, not in the pipeline).
+clearly better on the real data and the standard benchmark. Two label checks meant to catch these cases were
+tested and failed (see the third round below).
 
 ![hard benchmark](docs/figures/kd/hard_benchmark.png)
 
@@ -291,6 +291,25 @@ reconstructions and the full benchmark. Only the bold row is the pipeline now.
 - The Zenodo archives, as far as they could be listed (8–14 GB of each), hold reconstructions and IsoNet files
   but no tilt series, so a tilt-series (parallax) approach is not possible with this data.
 - Report: `results/depth_ideas/depth_report.md`, table `results/variants_depth/`.
+
+**Third round: catching the warped cases in the label** (`patch-check.yml`, `uncertainty-check.yml`). The harder
+benchmark leaves two *reliable* placements 4.1 and 5.8 nm off. Two label checks that could only demote were
+tested against rules fixed beforehand (on the harder benchmark no *reliable* placement more than 4 nm off may
+remain; on the standard benchmark at most one correct *reliable* placement demoted; no *reliable* IsoNet
+tomogram demoted). Neither passed, and neither is used.
+
+- *Patch agreement* (`scripts/patch_check.py`): each of the 4 × 4 patches finds its own best local shift at the
+  fitted pose; the patches should agree. On real data they disagree by 5–10 nm (mostly in depth) even for
+  tomograms that reproduce to 0.4 nm, against 0.8–3.2 nm on synthetic data, and the 4.1 nm hard case shows only
+  2.0 nm. All three rule variants (total ≤ 4 nm, in-plane ≤ 4 nm, threshold calibrated on the standard
+  benchmark) fail. Results: `results/patch_check/`.
+- *Calibrated error bars* (`scripts/uncertainty_check.py`, `scripts/analyse_uncertainty.py`): a Laplace
+  approximation from the curvature of the 3D score, calibrated so the 90% bar covers the true error of 90% of
+  the standard benchmark. It does not track the true error (correlation about −0.2), gives the two warped hard
+  cases narrow bars (2.1 and 1.4 nm), and would demote 5 of the 9 reliable IsoNet tomograms. Curvature measures
+  how repeatable a fit is, not whether it is biased. Report: `results/uncertainty/report.md`.
+- Both also show that the synthetic benchmark is cleaner than the real data, so thresholds set on it do not
+  carry over.
 
 The organiser's SSIM score is computed too, but it is low everywhere (0.07–0.25) and once ranked a clearly
 wrong fit highest, so it is not used for decisions.

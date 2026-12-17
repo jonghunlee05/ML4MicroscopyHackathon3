@@ -309,6 +309,21 @@ fused 17.7. Every channel finds the reference position for all 12. Slab alone he
   V1 total ≤ 4 nm; V2 in-plane only ≤ 4 nm; V3 total ≤ 95th percentile of the standard benchmark's reliable cases
   within 4 nm. Adoption: no reliable > 4 nm left on the harder benchmark, ≤ 1 correct reliable demoted on the
   standard benchmark, no IsoNet reliable demoted (all 9 agree across reconstructions to ≤ 1.8 nm).
+- **Result (run 50121034027; results/patch_check): all three variants fail. Dropped.** V1: misses hard_c35_06
+  (4.1 nm off, disagreement only 2.0 nm) and demotes 8/9 IsoNet reliable. V2: misses c35_06 and demotes ts_001
+  (4.01 nm). V3 (tol 2.1 nm from 22 standard cases): misses c35_06, demotes 2 correct standard cases and 9/9 IsoNet.
+  Catches c35_03 (6.2 nm). Real patches disagree 5–10 nm (mostly depth), synthetic 0.8–3.2 nm: per-patch depth on
+  real data is noise-limited, and the synthetic benchmark is cleaner than real data. ts_008 (no real match) has the
+  lowest disagreement (2.6 nm: 15/16 patches pinned at the search edge together), so a low value is not evidence.
+
+## Calibrated error bars (approach 3; uncertainty-check.yml, run 50123125514) — not adopted
+- uncertainty.py: Hessian of the final 3D objective (stored calibration, overhang 0.5, patch grid; reproduces the
+  fit's J exactly) by central differences in the 7 pose parameters; Laplace covariance T(-H)^-1 → sampled
+  worst-corner 90% bar. T calibrated on the standard benchmark (90% coverage): T = 0.073, 20/23 covered.
+- Rules fixed before the run (analyse_uncertainty.py). Result: FAIL. Hard c35_03 / c35_06 keep reliable (bars
+  2.1 / 1.4 nm for 5.8 / 4.1 nm true error); 5/9 IsoNet reliable demoted (ts_003, 009, 011, 012, 013: bars 5–8 nm,
+  cross-rec 0.1–0.4 nm); standard benchmark fine. Bar vs true error correlation ≈ −0.2 (standard and hard).
+  Curvature = repeatability, not bias. Report: results/uncertainty/report.md.
 
 ## Compute notes / gotchas
 - GitHub `workflow_dispatch` needs the workflow on the default branch → we trigger by pushing `.github/*.trigger` files.

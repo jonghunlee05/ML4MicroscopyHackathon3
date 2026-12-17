@@ -223,7 +223,7 @@ async function icon(name, color) {
     T(s, t, { x: 6.4, y: 1.9 + k * 1.35, w: 3.1, h: 0.6, fontSize: 13, color: C.accent6 });
   });
   T(s, "24 more synthetic tomograms: warped (up to 3 voxels), dose-blurred, and shallow (depth 0–12, where the real uncertain ones sit).", { x: 0.5, y: 3.85, w: 9.0, h: 0.7, fontSize: 14, color: C.text2 });
-  s.addNotes("make_benchmark.py --distort 3 --dose 1.5 --z-range 0 12 --seed 2. Smooth displacement field, Gaussian blur plus a 15 percent contrast drift. Final pipeline (patch NCC). Before patch NCC: 19 reliable all within 3.0 nm, 5 uncertain. Patch NCC places three hard cases much better (21 to 6.3, 13.5 to 5.8, 21 to 4.1 nm) but labels two of them reliable, and loses one (1.4 to 549 nm, flagged unreliable). Kept because it is clearly better on real data; a patch-agreement label check is being tested.");
+  s.addNotes("make_benchmark.py --distort 3 --dose 1.5 --z-range 0 12 --seed 2. Smooth displacement field, Gaussian blur plus a 15 percent contrast drift. Final pipeline (patch NCC). Before patch NCC: 19 reliable all within 3.0 nm, 5 uncertain. Patch NCC places three hard cases much better (21 to 6.3, 13.5 to 5.8, 21 to 4.1 nm) but labels two of them reliable, and loses one (1.4 to 549 nm, flagged unreliable). Kept because it is clearly better on real data. Two label checks (patch agreement, curvature error bars) were tested against fixed rules and failed.");
 
   // 9e depth posterior
   s = pres.addSlide({ masterName: "Content", sectionTitle: "Results" });

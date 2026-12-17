@@ -236,7 +236,7 @@ async function icon(name, color) {
   pres.addSection({ title: "What's next" });
   s = pres.addSlide({ masterName: "DarkList", sectionTitle: "What's next" });
   s.addText("What's still open", { placeholder: "title" });
-  const open = [["MdHelpOutline", "1 tomogram (008) not confirmed", "Its best guess fits the layout and the AI agrees, but the 3D match is weak."], ["MdLayers", "4 tomograms (002, 005, 006, 010) uncertain", "Where they sit side to side is clear; how deep is less sure. The 3D score has one broad peak in depth, so they stay 'uncertain'."], ["MdStraighten", "Bending can fool the 'reliable' label", "On a harder, bent practice set 19 of 21 'reliable' ones were within 4 nm; the worst was 5.8\u00a0nm. A check for bending is being tested."]];
+  const open = [["MdHelpOutline", "1 tomogram (008) not confirmed", "Its best guess fits the layout and the AI agrees, but the 3D match is weak."], ["MdLayers", "4 tomograms (002, 005, 006, 010) uncertain", "Where they sit side to side is clear; how deep is less sure. The 3D score has one broad peak in depth, so they stay 'uncertain'."], ["MdStraighten", "Bending can fool the 'reliable' label", "On a harder, bent practice set 19 of 21 'reliable' ones were within 4 nm; the worst was 5.8\u00a0nm. Two checks for bending were tested; neither worked yet."]];
   for (let i = 0; i < open.length; i++) {
     const [ic, h, t] = open[i];
     const y = 1.5 + i * 1.2;
