@@ -67,8 +67,8 @@ const doc = new Document({
       num([t("3D refinement. ", { bold: true }), t("A depth sweep, then Powell optimisation of seven parameters (in-plane angle, two tilts, x, y, depth, scale) maximising ½ z(patch-robust NCC) + ½ z(normalised gradient fields); voxels hanging outside the medium volume count as half a mismatch.")]),
       num([t("Trust label. ", { bold: true }), t("A placement is reliable only if the 3D match is strong (NCC ≥ 0.2), the depth is unique (margin ≥ 4 slices over the runner-up), four perturbed restarts agree within 4 nm, and a Siamese CNN trained only on medium-mag data independently finds the same spot within 16 nm. Otherwise it is uncertain or unreliable.")]),
       num([t("Outputs. ", { bold: true }), t("A 4×4 transform per tomogram (voxel and Å units), resampled 3D volumes, a mosaic, and the chain M(high→low) = M(medium→low) · M(high→medium) into the low-mag frame.")]),
-      fig("kd/architecture.png", 2720, 1462, 1.0, "Pipeline architecture"),
-      cap("Figure 1. Pipeline: 2D search on three evidence maps, a shared geometry fit, 3D refinement, stability restarts and a label that also requires the learned check to agree."),
+      fig("paper/fig2_pipeline_slide.png", 2040, 820, 1.0, "Pipeline"),
+      cap("Figure 1. The pipeline: 2D search on three evidence maps, a shared geometry fit, 3D refinement and a reliability label that also requires the learned check to agree."),
 
       h("Results", { pageBreakBefore: true }),
       new Table({ width: { size: W, type: WidthType.DXA }, columnWidths: cols, rows: [
@@ -82,8 +82,8 @@ const doc = new Document({
       bullet([t("Uncertain (4): ", { bold: true }), t("002, 005, 010 have a clear in-plane position but a broad depth; 006 agrees across reconstructions but its 3D match is weak (NCC 0.11).")]),
       bullet([t("Unreliable (1): ", { bold: true }), t("008, reported as a candidate position only.")]),
       bullet([t("Medium → low: ", { bold: true }), t("rotation 2.1°, scale ×0.987, NCC 0.54, restart spread 0.3 nm; all tomograms exported into the low-mag frame.")]),
-      fig("kd/placement3d.png", 2550, 1088, 0.88, "3D placement of all tomograms"),
-      cap("Figure 2. Every high-mag tomogram as a box in the medium specimen slab (left) and the depth range of each (right), coloured by label."),
+      fig("paper/fig4_3d.png", 2439, 1018, 0.85, "3D placement of all tomograms"),
+      cap("Figure 2. (a) The placements as 3D boxes over the medium image (z stretched ×3). (b) The depth range of each tomogram; dashed lines mark the specimen slab."),
 
       h("Accuracy and reliability assessment"),
       bullet([t("Known-answer benchmark. ", { bold: true }), t("24 synthetic high-mag tomograms with a known pose: 23 placed within one medium voxel (4 nm); all 22 labelled reliable are within 2.33 nm (median 0.8 nm).")]),
@@ -92,7 +92,7 @@ const doc = new Document({
       bullet([t("Harder benchmark. ", { bold: true }), t("24 synthetic tomograms with smooth warping, dose blur and shallow depths: 19 of 21 labelled reliable are within 4 nm; the worst is 5.8 nm.")]),
 
       h("Limitations and what did not work"),
-      p("The method is rigid plus scale, so non-rigid warping can bias a placement while restarts still agree: on the harder benchmark a reliable label can be up to about 1.5 voxels off. Depth is the weakest axis (the four uncertain cases). Every change was tested against rules fixed before the run, on all three reconstructions and both benchmarks. Adopted this way: MIND, NGF, the overhang term and patch-robust NCC. Rejected: a patch-agreement check, Laplace-calibrated error bars and a 3D membrane-surface term, because each either missed a warped case or made confident placements that disagreed between reconstructions."),
+      p("The method is rigid plus scale, so non-rigid warping can bias a placement while restarts still agree: on the harder benchmark a reliable label can be up to about 1.5 voxels off. Depth is the weakest axis (the four uncertain cases). Every change was tested against rules fixed before the run, on all three reconstructions and both benchmarks. Adopted this way: MIND, NGF, the overhang term and patch-robust NCC. Rejected, among others: a patch-agreement check, Laplace-calibrated error bars and a 3D membrane-surface term, because each either missed a warped case or made confident placements that disagreed between reconstructions."),
 
       h("Reproducibility"),
       p([t("Python on CPU; heavy runs on GitHub Actions workflows in the repository. 27 unit tests pass, and a clean-copy run on GitHub reproduces the tested placements (ts_003, ts_012) to 0.000 nm. The README gives the commands for data download, every fit, the benchmarks and the exports. Data: Zenodo community vcc01 (CC-BY-4.0).")]),
