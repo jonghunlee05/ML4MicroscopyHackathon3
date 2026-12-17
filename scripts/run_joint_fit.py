@@ -84,7 +84,8 @@ def main() -> None:
     p.add_argument("--occupied-from", help="results.json whose reliable/uncertain tomograms mark occupied areas "
                    "(fused evidence only; each tomogram ignores its own entry)")
     p.add_argument("--channels", nargs="+", default=["intensity", "membrane", "mind"],
-                   help="2D evidence channels to fuse (fused evidence only): intensity membrane mind learned")
+                   help="2D evidence channels to fuse (fused evidence only): intensity membrane mind learned slab "
+                        "(slab = multi-slab 2.5D evidence, a depth-bottleneck variant)")
     p.add_argument("--learned-model", default=None,
                    help="trained PairModel (.pt) for the \"learned\" channel (needs torch)")
     p.add_argument("--ngf-weight", type=float, default=None,
@@ -104,6 +105,16 @@ def main() -> None:
                    help="learned model for the reliability check: a reliable fit becomes uncertain if the model's "
                         "own best 2D peak is more than 4 medium voxels from it (needs torch)")
     p.add_argument("--no-learned-check", action="store_true", help="label with the three tests only")
+    v = p.add_argument_group("depth-bottleneck variants (off in the final pipeline)")
+    v.add_argument("--spectral-match", action="store_true",
+                   help="physics forward model: filter the template with the fitted medium transfer (blur, missing wedge)")
+    v.add_argument("--mind3d-weight", type=float, default=0.0, help="add w z_MIND3D to the 3D objective")
+    v.add_argument("--specimen", action="store_true",
+                   help="template specimen voxels that land on medium non-specimen count as outside")
+    v.add_argument("--patch-ncc", action="store_true", help="patch-robust NCC in the 3D objective")
+    v.add_argument("--joint-high-dirs", nargs="*", default=[],
+                   help="folders with other reconstructions of the same tomograms (matched by ts_NNN); "
+                        "they are scored at the same pose and averaged (joint registration)")
     p.add_argument("--reference", help="results.json of another run (e.g. the IsoNet joint fit) to compare positions with")
     args = p.parse_args()
     if args.ngf_weight is None:
@@ -148,6 +159,18 @@ def main() -> None:
         print(f"\n=== {name}")
         prior = shared_parameters(free, exclude=same_tomogram(name, free))  # leave-one-out
         high = np.asarray(get_mrc_stack(hp), np.float32)
+        extra_highs = []
+        tsm = re.search(r"ts_\d+", name)
+        for jd in args.joint_high_dirs:
+            hits = [f for f in sorted(glob.glob(f"{jd}/*.mrc")) if tsm and re.search(rf"{tsm.group(0)}(?!\d)", Path(f).name)]
+            if len(hits) == 1 and Path(hits[0]).resolve() != Path(hp).resolve():
+                eh = np.asarray(get_mrc_stack(hits[0]), np.float32)
+                if eh.shape == high.shape:
+                    extra_highs.append(eh)
+                else:
+                    print(f"  joint: skipping {hits[0]} (shape {eh.shape} != {high.shape})")
+        if args.joint_high_dirs:
+            print(f"  joint registration with {len(extra_highs)} other reconstruction(s)")
         own = same_tomogram(name, occupied_src)
         occupied = [(np.asarray(r["matrix"]) @ np.r_[(np.asarray(high.shape) - 1) / 2, 1])[1:3]
                     for k, r in occupied_src.items() if k != own and r.get("reliability") in ("reliable", "uncertain")]
@@ -160,7 +183,9 @@ def main() -> None:
                                         n_starts=args.starts if args.optimizer == "multistart" else 1,
                                         outside_penalty=1.0 if args.outside_penalty else args.outside_weight,
                                         learned_model=learned_model,
-                                        restart_continuation=args.optimizer == "multistart")
+                                        restart_continuation=args.optimizer == "multistart",
+                                        spectral_match=args.spectral_match, mind3d_weight=args.mind3d_weight,
+                                        specimen=args.specimen, patch=args.patch_ncc, extra_highs=extra_highs)
         d = res.to_dict()
         d["candidate_margin"] = d["extra"]["candidate_margin"]
         d["ngf_3d"] = d["extra"].get("ngf_3d")

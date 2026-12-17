@@ -276,3 +276,40 @@ def test_learned_check_measures_distance_to_placed_box():
     assert np.allclose(chk["placed_yx"], [41.5, 51.5])
     assert np.isclose(chk["dist_vox"], np.hypot(*np.subtract(chk["learned_peak_yx"], chk["placed_yx"])))
     assert chk["agree"] == (chk["dist_vox"] <= chk["tol_vox"])
+
+
+@pytest.mark.parametrize("variant", ["slab", "spectral", "mind3d", "specimen", "patch", "joint"])
+def test_depth_variants_recover_known_transform(variant):
+    """Every depth-bottleneck variant still recovers a known transform on the synthetic pair."""
+    from hackathon_alignment.align import align_volumes_constrained
+
+    low, high, M_true = make_synthetic_pair(seed=5, scale=0.275 * 1.03, angle_deg=1.0, tilt_deg=(0.5, -0.5),
+                                            center_low=(22.0, 95.0, 60.0))
+    prior = {"angle": 1.0, "tilt_y": 0.0, "tilt_x": 0.0, "rel_scale": 1.03}
+    kw = {"slab": {"channels": ("intensity", "membrane", "mind", "slab")},
+          "spectral": {"spectral_match": True}, "mind3d": {"mind3d_weight": 0.33}, "specimen": {"specimen": True},
+          "patch": {"patch": True},
+          "joint": {"extra_highs": [high + 0.3 * np.random.default_rng(1).standard_normal(high.shape).astype(np.float32)]}}
+    kw = {"channels": ("intensity", "membrane", "mind"), "ngf_weight": 0.5} | kw[variant]
+    res = align_volumes_constrained(low, high, 0.275, prior, n_restarts=0, verbose=False, evidence="fused", **kw)
+    assert corner_distance(res.matrix, M_true, high.shape) < 1.5
+
+
+def test_transfer_fit_recovers_known_blur():
+    """The physics forward model finds a z blur applied to a copy of the template."""
+    from scipy.ndimage import gaussian_filter
+
+    from hackathon_alignment.depth_ideas import fit_transfer
+
+    rng = np.random.default_rng(0)
+    t = gaussian_filter(rng.standard_normal((40, 96, 96)), 0.7)
+    m = gaussian_filter(t, (2.0, 0.0, 0.0)) + 0.02 * rng.standard_normal(t.shape)
+    fit = fit_transfer(t, m, tilts=(None,))
+    assert 1.4 < fit["sz"] < 2.6 and fit["sxy"] < 0.6
+
+
+def test_patch_ncc_is_one_for_identical_volumes():
+    from hackathon_alignment.depth_ideas import patch_grid, patch_ncc
+
+    v = np.random.default_rng(0).standard_normal((10, 40, 40))
+    assert abs(patch_ncc(v, v, np.ones(v.shape, bool), patch_grid(v)) - 1.0) < 1e-9
