@@ -236,6 +236,17 @@ fused 17.7. Every channel finds the reference position for all 12. Slab alone he
   0.27 vs 0.35 deconv). ts_005 turns reliable but still moves 10.3 nm. Shared geometry unchanged. Fails the
   ≤ 4 nm rule regardless of the benchmark, so the learned channel stays a separate cross-check.
 
+## Learned channel as a reliability check (GitHub Actions `learned-check.yml`)
+- `scripts/learned_check.py`: placements unchanged. For each final-pipeline fit, the learned model scores the
+  floor plan alone (same angles, flip, slab); **agree** = its best peak within 4 medium voxels (16 nm) of the
+  placed box centre (the hit criterion of learned_channel.py). A reliable fit it disagrees with becomes
+  uncertain. Benchmark: half-image models (results/learned_fusion_models), null tomograms the full model.
+- Rule fixed before the run: adopt as a label condition only if (1) no real reliable tomogram with
+  cross-reconstruction ≤ 4 nm is demoted (any of the three reconstructions) and (2) at most 1 of the
+  correct (≤ 4 nm) reliable synthetic cases is demoted. Also reported: agreement rate on null tomograms
+  (high agreement there = the check discriminates little).
+- IsoNet, run locally before the GitHub run (51 s, CPU): all 14 agree (0.6–2.4 voxels), labels unchanged.
+
 ## Compute notes / gotchas
 - GitHub `workflow_dispatch` needs the workflow on the default branch → we trigger by pushing `.github/*.trigger` files.
 - Zenodo data is cached between runs with `actions/cache` (`zenodo-isonet-v1`).
