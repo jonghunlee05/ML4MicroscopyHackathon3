@@ -16,7 +16,7 @@ const PX = W / 1440 * 96; // text width in pixels for ImageRun
 
 const t = (text, o = {}) => new TextRun({ text, ...o });
 const p = (runs, o = {}) => new Paragraph({ children: Array.isArray(runs) ? runs : [t(runs)], spacing: { after: 80 }, ...o });
-const h = (text, o = {}) => new Paragraph({ heading: HeadingLevel.HEADING_1, children: [t(text)], ...o });
+const h = (text, o = {}) => new Paragraph({ heading: HeadingLevel.HEADING_1, spacing: { before: 140, after: 60 }, keepNext: true, children: [t(text, { font: "Cambria", size: 25, bold: true, color: "1F2A36" })], ...o });
 const bullet = (runs) => new Paragraph({ numbering: { reference: "b", level: 0 }, spacing: { after: 40 }, children: Array.isArray(runs) ? runs : [t(runs)] });
 const num = (runs) => new Paragraph({ numbering: { reference: "n", level: 0 }, spacing: { after: 40 }, children: Array.isArray(runs) ? runs : [t(runs)] });
 const fig = (file, wpx, hpx, scale, alt) => new Paragraph({
@@ -53,7 +53,7 @@ const doc = new Document({
   sections: [{
     properties: { page: { size: { width: 11906, height: 16838 }, margin: { top: 1080, bottom: 1080, left: 1080, right: 1080 } } },
     children: [
-      new Paragraph({ heading: HeadingLevel.TITLE, children: [t("Multiscale Registration for Electron Tomograms")] }),
+      new Paragraph({ heading: HeadingLevel.TITLE, spacing: { before: 0, after: 60 }, children: [t("Multiscale Registration for Electron Tomograms", { font: "Cambria", size: 36, bold: true, color: "1F2A36" })] }),
       p([t("ML4Microscopy Hackathon 3 · Challenge 1.6 · Team: Jonghun Lee, Dithik Ilapperuma, Alexander Bluff · Code: ", { color: "5C5C5C" }),
         new ExternalHyperlink({ link: URL, children: [t("github.com/jonghunlee05/ML4MicroscopyHackathon3", { style: "Hyperlink" })] })], { spacing: { after: 120 } }),
 
@@ -70,7 +70,7 @@ const doc = new Document({
       fig("paper/fig2_architecture.png", 3240, 1960, 1.0, "Architecture"),
       cap("Figure 1. Architecture, each step on real data (ts_003) with its equation. Top: 2D search on three evidence maps and the shared geometry. Bottom: 3D refinement, the reliability label, and the learned check (dashed), which must agree."),
 
-      h("Results", { pageBreakBefore: true }),
+      h("Results"),
       new Table({ width: { size: W, type: WidthType.DXA }, columnWidths: cols, rows: [
         row(["Reconstruction", "Reliable", "Uncertain", "Unreliable", "Role"], true),
         row(["IsoNet", "9", "4", "1", "Reported result"]),
