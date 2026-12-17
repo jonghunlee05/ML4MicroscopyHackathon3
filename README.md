@@ -251,7 +251,7 @@ wrong fit highest, so it is not used for decisions.
 | `results/variants/`, `results/v2_*`, `results/v3_outside_*` | variant comparison (wedge, multistart, outside penalties, depth profile, affine) |
 | `results/depth_scan_*` | depth scan of every fitted pose (score vs depth, all three reconstructions) |
 | `docs/figures/kd/anim/` | `rotate3d.mp4/.gif` (the 14 boxes in the medium volume, turning) and `depth_sweep.mp4/.gif` (a sweep down through ts_003 with the high-mag tomogram pasted in) |
-| `docs/key_documentation.docx`, `docs/presentation.pptx`, `docs/overview.pptx`, `docs/technical_writeup.docx` | key documentation (13 pages), talk, plain-language deck, full write-up |
+| `docs/key_documentation.docx`, `docs/presentation.pptx`, `docs/overview.pptx`, `docs/technical_writeup.docx` | key documentation (15 pages, with a plain-language start page and glossary), talk, plain-language deck (14 slides), full write-up |
 | `results/ablation/` | evidence-type comparison |
 | `results/learned/` | learned-channel results, log and trained model (250 KB) |
 | `results/learned_check/` | learned reliability check on the final fits (real and benchmark) |

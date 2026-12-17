@@ -222,7 +222,39 @@ const small = (t) => txt(t, { size: 19 });
 add(
   new Paragraph({ heading: HeadingLevel.TITLE, children: [new TextRun("Multiscale Registration of Electron Tomograms")] }),
   new Paragraph({ spacing: { after: 120 }, children: [txt("Key documentation · ML4Microscopy Hackathon 3, challenge 1.6 (Rosalind Franklin Institute)", { italics: true, color: "5C5C5C" })] }),
-  new Paragraph({ heading: HeadingLevel.HEADING_1, children: [new TextRun("1. Input and output")] }),
+  new Paragraph({ heading: HeadingLevel.HEADING_1, children: [new TextRun("Start here: the project in plain words")] }),
+);
+add(...callout("The problem", [
+  "An electron microscope images the same cell at several zoom levels; each image is a tomogram, a 3D picture like a stack of thin slices. Zoomed out shows a wide area with little detail, zoomed in fine detail over a tiny area. The microscope does not record exactly where each zoomed-in image was taken, so our job is to find where each of 14 small, sharp 3D images sits inside one bigger, blurrier one (and that one in a wider overview), and to say how sure we are.",
+]));
+add(...callout("What we did, in four sentences", [
+  "1. Shrink each sharp image to the same pixel size and flatten both into top-down pictures, like floor plans.",
+  "2. Score every possible position at once, combining brightness, outlines and local texture, and pick the clear winner.",
+  "3. In 3D, slide the small image up and down to find its depth, fine-tune tilt and size, and refit from nudged starts.",
+  "4. Label each answer reliable, uncertain or unreliable; a neural network that never saw the answers must agree.",
+]));
+add(...stats([["12 of 14", "placed: 9 reliable, 3 uncertain; 2 best guesses"], ["< 4 nm", "reliable answers agree when redone on other data versions"], ["23 / 24", "practice images with a known answer within 4 nm"], ["28 / 28", "images that cannot fit flagged unreliable"]]));
+const GL = [
+  ["Tomogram", "3D image of a cell from many tilted electron images"],
+  ["Low / medium / high mag", "zoom levels, from wide and blurry to small and sharp"],
+  ["Voxel; Å, nm", "3D pixel (medium: 4 nm); 10 Å = 1 nm = 10⁻⁶ mm"],
+  ["Transform", "4×4 matrix: shift, rotation, tilt and size of one image in another"],
+  ["Reconstruction", "IsoNet, raw, deconvolved: three versions of the same data"],
+  ["FFT", "maths shortcut that scores every position at once"],
+  ["NCC", "match score: 1 = same pattern, 0 = unrelated"],
+  ["Margin Δ (z)", "lead of the best spot over the runner-up, in spreads"],
+  ["Membrane, MIND, NGF", "compare outlines, texture, edge direction, not brightness"],
+  ["Powell", "standard method that fine-tunes numbers to maximise a score"],
+  ["Restart spread", "how far the answer moves when refitted from nudged starts"],
+  ["CNN", "small neural network; an independent second opinion"],
+  ["Synthetic tomogram", "practice image cut out at a known position"],
+  ["Null tomogram", "image that cannot fit anywhere (mirrored, turned)"],
+];
+add(...table("Words used in this document.", ["Term", "Meaning", "Term", "Meaning"],
+  Array.from({ length: GL.length / 2 }, (_, k) => [[b(GL[k][0])], GL[k][1], [b(GL[k + GL.length / 2][0])], GL[k + GL.length / 2][1]]),
+  [0.15, 0.35, 0.15, 0.35]));
+add(
+  new Paragraph({ heading: HeadingLevel.HEADING_1, pageBreakBefore: true, children: [new TextRun("1. Input and output")] }),
   ...fig(K + "io_overview.png", 2890, 1122, "The same cells imaged at three magnifications (left); the project asks where each zoomed-in tomogram sits inside the zoomed-out one, with proof of how well it worked (right). Real data and real results.", 7.3),
 );
 add(...table("Input: the data provided (IsoNet reconstructions, Zenodo).", ["Tomogram", "Count", "Voxel size", "Size (z × y × x)", "Field of view", "Role"],

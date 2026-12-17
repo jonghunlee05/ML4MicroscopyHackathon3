@@ -99,22 +99,24 @@ async function icon(name, color) {
   // 4. how it works
   pres.addSection({ title: "How it works" });
   s = pres.addSlide({ masterName: "Content", sectionTitle: "How it works" });
-  s.addText("How it works: four steps", { placeholder: "title" });
+  s.addText("How it works: five steps", { placeholder: "title" });
   const steps = [
     ["MdZoomIn", "Match the scale", "Shrink the zoomed-in image to the same pixel size"],
     ["MdGridOn", "Find the spot (2D)", "Flatten both to top-down pictures; score every position"],
     ["MdLayers", "Find the floor (3D)", "Slide the box up and down, then fine-tune tilt and size"],
     ["MdReplay", "Double-check", "Nudge it and re-fit: does it come back to the same place?"],
+    ["MdMemory", "Second opinion (AI)", "A small neural network looks on its own: does it pick the same spot?"],
   ];
   for (let i = 0; i < steps.length; i++) {
     const [ic, h, t] = steps[i];
-    const x = 0.5 + i * 2.3;
-    s.addShape(pres.shapes.OVAL, { x: x + 0.55, y: 1.45, w: 1.0, h: 1.0, fill: { color: C.accent1 }, line: { type: "none" }, objectName: "Step circle " + (i + 1) });
-    s.addImage({ data: await icon(ic, "FFFFFF"), x: x + 0.78, y: 1.68, w: 0.54, h: 0.54, objectName: "Step icon " + (i + 1) });
-    s.addText(`${i + 1}. ${h}`, { x, y: 2.65, w: 2.1, h: 0.45, fontSize: 17, bold: true, color: C.text2, align: "center", margin: 0, isTextBox: true });
-    s.addText(t, { x, y: 3.1, w: 2.1, h: 1.0, fontSize: 14, color: C.accent6, align: "center", valign: "top", margin: 0, isTextBox: true });
+    const x = 0.4 + i * 1.86;
+    const fill = i === 4 ? "7B3FBF" : HEX.accent1;
+    s.addShape(pres.shapes.OVAL, { x: x + 0.4, y: 1.4, w: 0.9, h: 0.9, fill: { color: fill }, line: { type: "none" }, objectName: "Step circle " + (i + 1) });
+    s.addImage({ data: await icon(ic, "FFFFFF"), x: x + 0.6, y: 1.6, w: 0.5, h: 0.5, objectName: "Step icon " + (i + 1) });
+    s.addText(`${i + 1}. ${h}`, { x, y: 2.45, w: 1.7, h: 0.65, fontSize: 15, bold: true, color: C.text2, align: "center", valign: "top", margin: 0, isTextBox: true });
+    s.addText(t, { x, y: 3.1, w: 1.7, h: 1.15, fontSize: 13, color: C.accent6, align: "center", valign: "top", margin: 0, isTextBox: true });
     if (i < steps.length - 1)
-      s.addShape(pres.shapes.RIGHT_ARROW, { x: x + 1.95, y: 1.8, w: 0.45, h: 0.3, fill: { color: "D0D5DA" }, line: { type: "none" }, objectName: "Arrow " + (i + 1) });
+      s.addShape(pres.shapes.RIGHT_ARROW, { x: x + 1.55, y: 1.72, w: 0.35, h: 0.26, fill: { color: "D0D5DA" }, line: { type: "none" }, objectName: "Arrow " + (i + 1) });
   }
   caption(s, "Like finding a room in a building: first where on the floor plan, then which floor. Step 2 uses the Fast Fourier Transform to check every position at once, so it never gets stuck on a wrong guess.", 4.35, { align: "center", h: 0.7 });
 
@@ -160,7 +162,7 @@ async function icon(name, color) {
   s = pres.addSlide({ masterName: "Content", sectionTitle: "Results" });
   s.addText("Result: 12 of 14 placed", { placeholder: "title" });
   s.addImage({ path: FIG + "footprints.png", x: 0.5, y: 1.15, w: 4.15, h: 4.15, objectName: "Footprints" });
-  const legend = [[HEX.accent3, "8", "reliable", "all checks pass", "solid"], [HEX.accent4, "4", "uncertain", "right area, position less precise", "dash"], [HEX.accent5, "2", "not trusted yet", "shown as a best guess only", "sysDot"]];
+  const legend = [[HEX.accent3, "9", "reliable", "all checks pass and the AI agrees", "solid"], [HEX.accent4, "3", "uncertain", "right spot, but the depth is not settled", "dash"], [HEX.accent5, "2", "not trusted yet", "shown as a best guess only", "sysDot"]];
   legend.forEach(([col, n, h, t, dash], i) => {
     const y = 1.45 + i * 1.2;
     s.addShape(pres.shapes.RECTANGLE, { x: 5.1, y: y + 0.12, w: 0.6, h: 0.6, fill: { type: "none" }, line: { color: col, width: 3, dashType: dash }, objectName: "Legend box " + h });
@@ -170,7 +172,7 @@ async function icon(name, color) {
   });
 
   // 9. trust
-  const dist = { "001": ["uncertain", 6.1], "002": ["uncertain", 11.6], "003": ["reliable", 3.5], "004": ["reliable", 0.7], "005": ["uncertain", 1.6], "006": ["unreliable", 58.7], "007": ["reliable", 3.2], "008": ["unreliable", 9.6], "009": ["reliable", 3.8], "010": ["uncertain", 26.9], "011": ["reliable", 1.7], "012": ["reliable", 1.1], "013": ["reliable", 1.6], "015": ["reliable", 1.4] };
+  const dist = { "001": ["reliable", 1.2], "002": ["uncertain", 7.3], "003": ["reliable", 3.5], "004": ["reliable", 0.7], "005": ["uncertain", 10.4], "006": ["unreliable", 8.0], "007": ["reliable", 1.1], "008": ["unreliable", 7.7], "009": ["reliable", 3.8], "010": ["uncertain", 45.1], "011": ["reliable", 1.7], "012": ["reliable", 1.1], "013": ["reliable", 1.6], "015": ["reliable", 2.4] };
   const order = Object.keys(dist).sort((a, b) => dist[a][1] - dist[b][1]);
   const series = ["reliable", "uncertain", "unreliable"].map((lab) => ({ name: lab === "unreliable" ? "not trusted yet" : lab, labels: order, values: order.map((t) => (dist[t][0] === lab ? dist[t][1] : 0)) }));
   s = pres.addSlide({ masterName: "Content", sectionTitle: "Results" });
@@ -180,13 +182,13 @@ async function icon(name, color) {
     chartColors: [HEX.accent3, HEX.accent4, HEX.accent5],
     showTitle: true, title: "How far the answer moves (nm) · tomograms sorted", titleFontSize: 13, titleColor: HEX.dk2, titleFontFace: "+mn-lt",
     catAxisLabelColor: HEX.accent6, catAxisLabelFontSize: 11, catAxisLabelFontFace: "+mn-lt",
-    valAxisLabelColor: HEX.accent6, valAxisLabelFontSize: 11, valAxisLabelFontFace: "+mn-lt", valAxisMaxVal: 60,
+    valAxisLabelColor: HEX.accent6, valAxisLabelFontSize: 11, valAxisLabelFontFace: "+mn-lt", valAxisMaxVal: 50,
     valGridLine: { color: "E7E7E7", size: 0.75 }, catGridLine: { style: "none" },
     showLegend: true, legendPos: "t", legendFontSize: 12, legendColor: HEX.accent6, legendFontFace: "+mn-lt", barGapWidthPct: 40,
   });
   s.addText("< 4 nm", { x: 6.9, y: 1.5, w: 2.6, h: 0.9, fontSize: 44, bold: true, color: C.accent3, fontFace: THEME.headFontFace, margin: 0, isTextBox: true });
   s.addText("is how far any reliable placement moves: under one pixel of the medium image.", { x: 6.9, y: 2.4, w: 2.6, h: 1.2, fontSize: 14, color: C.text2, margin: 0, isTextBox: true });
-  s.addText("Others move up to 59 nm. Comparing edge directions in 3D halved these shifts.", { x: 6.9, y: 3.7, w: 2.6, h: 1.2, fontSize: 14, color: C.accent6, margin: 0, isTextBox: true });
+  s.addText("The uncertain ones move 7–45 nm, because their depth is not settled: the labels warn about exactly these.", { x: 6.9, y: 3.7, w: 2.6, h: 1.2, fontSize: 14, color: C.accent6, margin: 0, isTextBox: true });
 
   // 9b. known answers
   s = pres.addSlide({ masterName: "Content", sectionTitle: "Results" });
@@ -199,6 +201,20 @@ async function icon(name, color) {
     s.addText(n, { x: x + 0.2, y: 2.7, w: 2.4, h: 0.9, fontSize: 40, bold: true, color: col, fontFace: THEME.headFontFace, margin: 0, isTextBox: true });
     s.addText(t, { x: x + 0.2, y: 3.65, w: 2.4, h: 1.2, fontSize: 14, color: C.text2, margin: 0, valign: "top", isTextBox: true });
   }
+
+  // 9c. AI second opinion
+  s = pres.addSlide({ masterName: "Content", sectionTitle: "Results" });
+  s.addText("A second opinion from AI", { placeholder: "title" });
+  s.addText("We trained a small neural network only on the medium image, so it never saw a single answer. It looks for each zoomed-in image on its own. A placement is only called reliable if the AI picks the same spot (within 16 nm).", { x: 0.5, y: 1.15, w: 9.0, h: 1.0, fontSize: 15, color: C.text2, margin: 0, isTextBox: true });
+  const ai = [["14 / 14", "real placements: the AI agrees, on all three data versions", C.accent3], ["24 / 24", "practice images: the AI agrees; no good answer was wrongly flagged", C.accent3], ["0 / 28", "images that cannot fit: the AI never agrees, so a wrong placement would be caught", HEX.accent5]];
+  for (let i = 0; i < ai.length; i++) {
+    const [n, t, col] = ai[i], x = 0.5 + i * 3.1;
+    s.addShape(pres.shapes.ROUNDED_RECTANGLE, { x, y: 2.35, w: 2.8, h: 2.1, rectRadius: 0.12, fill: { color: C.background2 }, line: { type: "none" }, objectName: "AI card " + i });
+    s.addText(n, { x: x + 0.2, y: 2.5, w: 2.4, h: 0.8, fontSize: 36, bold: true, color: col, fontFace: THEME.headFontFace, margin: 0, isTextBox: true });
+    s.addText(t, { x: x + 0.2, y: 3.3, w: 2.4, h: 1.05, fontSize: 13, color: C.text2, margin: 0, valign: "top", isTextBox: true });
+  }
+  caption(s, "We also tried letting the AI vote inside the search itself. It then moved one image by 53 nm between data versions, so it only double-checks.", 4.65, { fontSize: 13, h: 0.6 });
+  s.addNotes("The network is a Siamese CNN trained on the medium tomogram against a second reconstruction of itself, so no high-mag tomogram was used for training. It never moves a placement; it can only turn reliable into uncertain. On this data it changed no label. Its limit: a look-alike spot that fools both methods is not caught.");
 
   // 10. seam
   s = pres.addSlide({ masterName: "Content", sectionTitle: "Results" });
@@ -220,10 +236,10 @@ async function icon(name, color) {
   pres.addSection({ title: "What's next" });
   s = pres.addSlide({ masterName: "DarkList", sectionTitle: "What's next" });
   s.addText("What's still open", { placeholder: "title" });
-  const open = [["MdHelpOutline", "2 tomograms (006, 008) not confirmed", "Their best guess fits the layout, but the 3D match is weak."], ["MdStraighten", "Practice images are easier than real ones", "Real data can also bend or get damaged; a harder practice set would test this."], ["MdLayers", "2 tomograms (005, 010) have two possible depths", "Where they sit side to side is clear; how deep is not. Forcing an answer made the practice tests worse, so they stay 'uncertain'."], ["MdMemory", "An AI helper was tested", "A small neural network finds the right spots, but adds nothing to our method yet."]];
+  const open = [["MdHelpOutline", "2 tomograms (006, 008) not confirmed", "Their best guess fits the layout and the AI agrees, but the 3D match is weak."], ["MdLayers", "2 tomograms (005, 010) have two possible depths", "Where they sit side to side is clear; how deep is not. The 3D score has two equally good depths, so they stay 'uncertain'."], ["MdStraighten", "Practice images are still easier than real ones", "A harder set (bent, blurred, shallow) passed: every 'reliable' one within 3 nm. Real damage could be worse."]];
   for (let i = 0; i < open.length; i++) {
     const [ic, h, t] = open[i];
-    const y = 1.4 + i * 0.98;
+    const y = 1.5 + i * 1.2;
     s.addShape(pres.shapes.OVAL, { x: 0.6, y, w: 0.75, h: 0.75, fill: { color: C.accent1 }, line: { type: "none" }, objectName: "Open circle " + i });
     s.addImage({ data: await icon(ic, "FFFFFF"), x: 0.77, y: y + 0.17, w: 0.41, h: 0.41, objectName: "Open icon " + i });
     s.addText([{ text: h, options: { bold: true, fontSize: 18, color: C.background1, breakLine: true } }, { text: t, options: { fontSize: 14, color: "D5DCE3" } }],
