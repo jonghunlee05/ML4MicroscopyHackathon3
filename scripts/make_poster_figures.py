@@ -75,7 +75,7 @@ def workflow():
         ("8  Report", ["make_final_figure.py", "summary figure, overlays", "README, write-up, slides"], "#f2f4f6"),
         ("7  Export", ["export_aligned.py", "matrices (voxel, Å), MRC volumes", "mosaic + label volume, 2.2 GB"], "#f2f4f6"),
         ("6  Medium → low", ["run_alignment.py (free)", "NCC 0.54, spread 0.3 nm", "M(h→l) = M(m→l) · M(h→m)"], "#f2f4f6"),
-        ("5  Check & label", ["re-run on raw + deconvolved", "NCC · margin · stability", "9 reliable / 3 uncertain / 2 unreliable"], "#e2f5e5"),
+        ("5  Check & label", ["re-run on raw + deconvolved", "NCC · margin · stability", "9 reliable / 4 uncertain / 1 unreliable"], "#e2f5e5"),
     ]
     xs = [0.3 + i * (W + 0.45) for i in range(4)]
     for (t, ln, fc), x in zip(row1, xs):
@@ -391,7 +391,7 @@ def labels(fused):
     ax.set_xlim(0, 10)
     ax.set_ylim(0, 10)
     box(ax, 0.2, 6.45, 9.6, 3.45, "Four questions per tomogram", ["1  Do the volumes correlate?   NCC ≥ 0.2", "2  Is the position unique?   Δ ≥ 4 z", "3  Is it reproducible?   restart median ≤ 1 voxel", "4  Does the CNN agree?   its best spot ≤ 16 nm away"], fs=12, step=0.62, top=0.95)
-    for (y, lab, txt) in [(4.9, "reliable", "all four yes  →  9 tomograms"), (3.2, "uncertain", "two of 1–3, or 4 fails  →  3"), (1.5, "unreliable", "fewer  →  2 (candidates only)")]:
+    for (y, lab, txt) in [(4.9, "reliable", "all four yes  →  9 tomograms"), (3.2, "uncertain", "two of 1–3, or 4 fails  →  4"), (1.5, "unreliable", "fewer  →  1 (candidate only)")]:
         col = STATUS[lab][0]
         ax.add_patch(FancyBboxPatch((0.2, y), 9.6, 1.35, boxstyle="round,pad=0.02,rounding_size=0.1", fc="white", ec=col, lw=2.5))
         ax.text(0.5, y + 0.67, lab, fontsize=13, fontweight="bold", color=INK, va="center")
@@ -424,7 +424,7 @@ def crossrec(fused, raw, dec):
     ax.set_title("Same pipeline on independently processed reconstructions: how far does each placement move?", loc="left", fontsize=12)
     ax.legend(frameon=False, loc="upper left", fontsize=10.5)
     ax.grid(axis="y", color=GRID)
-    fig.text(0.01, -0.05, "reliable 0.7–3.8 nm (all ≤ 1 voxel)  ·  uncertain 7.3–45 nm  ·  unreliable 7.7–8.0 nm"
+    fig.text(0.01, -0.05, "reliable 0.4–1.8 nm (all ≤ ½ voxel)  ·  uncertain 4.1–10.6 nm  ·  unreliable 8.5 nm"
              "   (precision, not ground truth)", fontsize=12.5, va="top")
     save(fig, "poster_crossrec.png")
 

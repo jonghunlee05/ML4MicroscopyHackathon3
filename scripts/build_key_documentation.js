@@ -233,7 +233,7 @@ add(...callout("What we did, in four sentences", [
   "3. In 3D, slide the small image up and down to find its depth, fine-tune tilt and size, and refit from nudged starts.",
   "4. Label each answer reliable, uncertain or unreliable; a neural network that never saw the answers must agree.",
 ]));
-add(...stats([["12 of 14", "placed: 9 reliable, 3 uncertain; 2 best guesses"], ["< 4 nm", "reliable answers agree when redone on other data versions"], ["23 / 24", "practice images with a known answer within 4 nm"], ["28 / 28", "images that cannot fit flagged unreliable"]]));
+add(...stats([["13 of 14", "placed: 9 reliable, 4 uncertain; 1 best guess"], ["< 2 nm", "reliable answers agree when redone on other data versions"], ["23 / 24", "practice images with a known answer within 4 nm"], ["28 / 28", "images that cannot fit flagged unreliable"]]));
 const GL = [
   ["Tomogram", "3D image of a cell from many tilted electron images"],
   ["Low / medium / high mag", "zoom levels, from wide and blurry to small and sharp"],
@@ -301,9 +301,9 @@ add(...stepRow(6, "Use what all 14 have in common", K + "jointfit.png", 2557, 95
   ["Why", "fixes 3 tomograms that the free fit placed at a wrong angle: 9 → 12 placed"]]));
 add(...stepRow(7, "Refine the pose in 3D", K + "ngfpeak.png", 1437, 832, 3.6, [
   ["In", "the 2D position and the shared angle and scale"],
-  ["Does", "(a) holds the 2D spot and slides the 3D box up and down to find the depth; (b) Powell fine-tunes 7 numbers (angle, two tilts, x, y, depth, scale) to maximise 3D NCC plus NGF (edge-direction agreement)"],
+  ["Does", "(a) holds the 2D spot and slides the 3D box up and down to find the depth; (b) Powell fine-tunes 7 numbers (angle, two tilts, x, y, depth, scale) to maximise 3D NCC plus NGF (edge-direction agreement). The NCC is scored in 4 × 4 patches, and patches with more structure count more"],
   ["Out", "the full 4×4 transform"],
-  ["Why", "NGF ignores contrast differences; adding it halved the disagreement between reconstructions"]]));
+  ["Why", "NGF ignores contrast differences; adding it halved the disagreement between reconstructions, and patch NCC halved it again (worst reliable 3.8 → 1.8 nm)"]]));
 add(...stepRow(8, "Check that the answer is stable", K + "stability.png", 2532, 844, 5.5, [
   ["In", "the refined pose"],
   ["Does", "nudges the pose (±3°, ±2 voxels, ±2% scale) and refits 4 times; measures how far each restart lands from the answer"],
@@ -343,7 +343,8 @@ add(...mathTable("3D model, score and checks.", [
   ["Pose model", [sub("x", "m"), r(" = A "), sub("x", "h"), r(" + t,   A = "), sub("s", "0"), r(" ρ "), sub("R", "z"), par("θ"), r(" "), sub("R", "y"), par(sub("φ", "y")), r(" "), sub("R", "x"), par(sub("φ", "x"))], [small("7 numbers: angle, two tilts, 3D shift, scale correction ρ")]],
   ["3D NCC", [r("NCC = "), frac(sum("p", "", [r("v"), par("p"), r(" t"), par("p")]), sqrt([sum("p", "", sup("v", "2")), r(" "), sum("p", "", sup("t", "2"))]))], [small("do the two volumes have the same pattern of light and dark?")]],
   ["NGF", [r("NGF = "), op("mean", "p", [frac(sup(par([r("∇v · ∇t")]), "2"), [par([sup("|∇v|", "2"), r(" + "), sup("ε", "2")]), r(" "), par([sup("|∇t|", "2"), r(" + "), sup("ε", "2")])])])], [small("do the edges point the same way? Ignores contrast, so it works across reconstructions")]],
-  ["Objective", [r("J = "), par("1 − w"), r(" "), sub("z", "NCC"), r(" + w "), sub("z", "NGF"), r(",   w = 0.5")], [small("both terms z-scored against 16 deliberately wrong poses, so they are on the same scale")]],
+  ["Patch NCC", [sub("NCC", "patch"), r(" = "), frac(sum("k", "", [sub("w", "k"), r(" "), sub("NCC", "k")]), sum("k", "", sub("w", "k"))), r(",   "), sub("w", "k"), r(" = min(var "), sub("t", "k"), r(", 2·median)")], [small("NCC in each of 4 × 4 in-plane patches; patches with more structure count more, none dominates")]],
+  ["Objective", [r("J = "), par("1 − w"), r(" "), sub("z", "NCC,patch"), r(" + w "), sub("z", "NGF"), r(",   w = 0.5")], [small("both terms z-scored against 16 deliberately wrong poses, so they are on the same scale")]],
   ["Overhang", [r("NCC · "), sqrt(frac(sub("E", "in"), [sub("E", "in"), r(" + λ "), sub("E", "out")])), r(",   NGF · "), frac("f", [r("f + λ"), par("1 − f")]), r(",   λ = 0.5")], [small("the part of the box outside the medium volume counts as half a mismatch (E: template energy, f: fraction inside)")]],
   ["Refinement", [sup("x", "∗"), r(" = "), op("arg max", "x", [r("J"), par("x")])], [small("Powell search, no gradients needed, within ±3° of the shared angle")]],
   ["Corner distance", [r("d"), par([sub("M", "1"), r(", "), sub("M", "2")]), r(" = "), op("max", "k = 1…8", [r("‖"), sub("M", "1"), sub("c", "k"), r(" − "), sub("M", "2"), sub("c", "k"), r("‖")])], [small("one length for the difference between two poses: the worst of the 8 box corners")]],
@@ -356,7 +357,7 @@ add(...mathTable("3D model, score and checks.", [
 add(panelNB("5. Outputs", "The three outputs the project asks for, as delivered."));
 add(new Paragraph({ heading: HeadingLevel.HEADING_2, children: [new TextRun("5.1 Automated registration: one transform per tomogram")] }));
 add(...table("Registrations produced (one command, no manual input).", ["Registration", "How many", "Result"],
-  [["High → medium", "14", "12 placed (9 reliable, 3 uncertain); 2 candidates only; shared rotation 1.07°, scale ×1.035"],
+  [["High → medium", "14", "13 placed (9 reliable, 4 uncertain); 1 candidate only; shared rotation 1.07°, scale ×1.035"],
    ["Medium → low", "1", "rotation 2.1°, scale ×0.987, NCC 0.54, restart spread 0.3 nm"],
    ["High → low (chained)", "14", "product of the two transforms"]],
   [0.2, 0.12, 0.68]));
@@ -369,41 +370,46 @@ add(...table("Files.", ["File", "Content"],
    ["mosaic.mrc, labels.mrc", "medium slab with all placements pasted in, and which tomogram each voxel came from"],
    ["low_frame/", "low-mag crop with the medium and 14 high-mag tomograms resampled into it, mosaic, transforms"]],
   [0.25, 0.75]));
-add(...fig(K + "placement3d.png", 2550, 1088, "The same placements in 3D. Left: each high-mag tomogram as a box inside the medium specimen slab (depth stretched ×3). Right: the depth range each box covers. Boxes that extend past depth 0 hang partly outside the medium volume; the depth of ts_005 and ts_010 (two candidate depths) is the open question. Animated: docs/figures/kd/anim/rotate3d.mp4 (the slab turning) and depth_sweep.mp4 (a sweep down through ts_003 with the high-mag tomogram pasted in).", 6.3));
+add(...fig(K + "placement3d.png", 2550, 1088, "The same placements in 3D. Left: each high-mag tomogram as a box inside the medium specimen slab (depth stretched ×3). Right: the depth range each box covers. Boxes that extend past depth 0 hang partly outside the medium volume; the depth of ts_002, ts_005 and ts_010 (one broad depth peak each) is the open question. Animated: docs/figures/kd/anim/rotate3d.mp4 (the slab turning) and depth_sweep.mp4 (a sweep down through ts_003 with the high-mag tomogram pasted in).", 6.3));
 add(...fig(K + "orthoslices.png", 2550, 952, "3D check for ts_003: a top cut and two side cuts through the high-mag tomogram (left) and through the medium tomogram resampled with the fitted 3D transform (middle). In the checkerboard (right) membranes run straight across tiles in all three directions, so the depth and tilt fit, not only the 2D position.", 6.3));
 add(new Paragraph({ heading: HeadingLevel.HEADING_2, children: [new TextRun("5.3 Quantitative accuracy and reliability")] }));
 add(P("Every tomogram gets a label and three numbers (NCC, margin, restart spread). Accuracy is measured two ways: by rerunning the whole pipeline on two independently processed reconstructions of the same data, and on synthetic tomograms where the right answer is known. Both are in Section 6."));
 
 // ---------------------------------------------------------------- 6. results
 add(panelNB("6. Benchmark and results"));
-const per = [["001", "reliable", "0.46", "19.1", "1.1", "1.2"], ["003", "reliable", "0.42", "17.9", "0.0", "3.5"], ["004", "reliable", "0.36", "18.8", "1.5", "0.7"],
-  ["007", "reliable", "0.35", "7.4", "3.7", "1.1"], ["009", "reliable", "0.43", "16.9", "0.0", "3.8"], ["011", "reliable", "0.37", "17.4", "0.0", "1.7"],
-  ["012", "reliable", "0.41", "18.8", "0.0", "1.1"], ["013", "reliable", "0.34", "16.1", "0.0", "1.6"], ["015", "reliable", "0.46", "11.4", "3.4", "2.4"],
-  ["002", "uncertain", "0.50", "7.1", "4.9", "7.3"], ["005", "uncertain", "0.32", "16.4", "4.5", "10.4"], ["010", "uncertain", "0.37", "17.4", "23.1", "45.1"],
-  ["006", "unreliable", "0.10", "5.9", "7.8", "8.0"], ["008", "unreliable", "0.16", "2.8", "5.7", "7.7"]];
+const per = [["001", "reliable", "0.46", "19.1", "0.9", "0.6"], ["003", "reliable", "0.42", "17.9", "0.0", "0.4"], ["004", "reliable", "0.36", "18.8", "2.0", "0.8"],
+  ["007", "reliable", "0.35", "7.4", "3.7", "1.0"], ["009", "reliable", "0.43", "16.9", "0.0", "1.3"], ["011", "reliable", "0.37", "17.4", "0.0", "1.8"],
+  ["012", "reliable", "0.41", "18.8", "0.0", "0.8"], ["013", "reliable", "0.34", "16.1", "0.0", "1.6"], ["015", "reliable", "0.46", "11.4", "3.7", "1.2"],
+  ["002", "uncertain", "0.50", "7.1", "4.3", "7.4"], ["005", "uncertain", "0.32", "16.4", "5.1", "10.6"], ["010", "uncertain", "0.37", "17.4", "25.5", "5.9"],
+  ["006", "uncertain", "0.11", "5.9", "2.3", "4.1"], ["008", "unreliable", "0.16", "2.8", "6.4", "8.5"]];
 add(...table("Per-tomogram results (IsoNet). Cross-reconstruction: worst corner distance to the raw or deconvolved re-run.", ["Tomogram", "Label", "3D NCC", "Margin Δ (z)", "Restart spread (nm)", "Cross-reconstruction (nm)"],
   per, [0.13, 0.15, 0.13, 0.16, 0.2, 0.23], per.map((x) => (x[1] === "reliable" ? GREEN : x[1] === "uncertain" ? AMBER : RED))));
 add(...fig(FIG + "poster_crossrec.png", 2532, 972, "How far each placement moves when the whole pipeline is rerun on the raw and the deconvolved reconstructions. Green band: one medium-mag voxel (4 nm).", 7.6));
 add(...table("Known-answer benchmark: synthetic tomograms cut from the medium tomogram at known poses, with noise calibrated to match real difficulty, plus tomograms that cannot match.", ["Test set", "n", "Within 4 nm of truth", "Median error", "Labels (rel / unc / unrel)"],
-  [["Synthetic, true-pose NCC 0.45", "8", "8 / 8", "0.69 nm", "8 / 0 / 0"], ["Synthetic, true-pose NCC 0.35", "8", "8 / 8", "1.10 nm", "8 / 0 / 0"],
-   ["Synthetic, true-pose NCC 0.25", "8", "7 / 8", "1.29 nm", "6 / 1 / 1"], [[b("All synthetic")], [b("24")], [b("23 / 24")], [b("0.86 nm")], [b("22 / 1 / 1")]],
+  [["Synthetic, true-pose NCC 0.45", "8", "8 / 8", "0.68 nm", "8 / 0 / 0"], ["Synthetic, true-pose NCC 0.35", "8", "8 / 8", "1.02 nm", "8 / 0 / 0"],
+   ["Synthetic, true-pose NCC 0.25", "8", "7 / 8", "1.28 nm", "6 / 1 / 1"], [[b("All synthetic")], [b("24")], [b("23 / 24")], [b("0.84 nm")], [b("22 / 1 / 1")]],
    ["Null: mirrored or rotated 90° (cannot match)", "28", "n/a", "n/a", "0 / 0 / 28"]],
   [0.36, 0.08, 0.18, 0.15, 0.23], [undefined, undefined, undefined, GREEN, GREEN]));
 add(...fig(FIG + "benchmark.png", 2210, 782, "Left: true error of the synthetic tomograms, coloured by label: every reliable one is within 2.4 nm. Right: margins of the null tomograms (grey) never reach the 4 z threshold.", 6.4));
 add(...table("Why each piece is there: mean margin of the right position (z), 12 placed tomograms.", ["Evidence", "Intensity, whole volume", "Intensity, slab", "Membrane", "MIND", "Intensity + membrane", "All three (final)"],
   [["Margin Δ", "8.7", "12.0", "15.4", "12.6", "17.8", [b("22.6")]]], [0.16, 0.15, 0.12, 0.12, 0.1, 0.17, 0.18]));
-add(...fig(K + "depth_posterior.png", 3084, 700, "How sure is each depth: the 3D score along the depth axis as a probability (temperature calibrated on the reliable tomograms, 16/16 covered). ts_001 has one sharp depth; ts_005 and ts_010 have two peaks, which is why they stay uncertain.", 7.4));
+add(...fig(K + "depth_posterior.png", 3084, 700, "How sure is each depth: the 3D score along the depth axis as a probability (temperature calibrated on the reliable tomograms, 16/16 covered). ts_001 has one sharp depth. The second peak of ts_005 and ts_010 comes from a different pose of an earlier fit; along the final pose's own depth axis every tomogram has a single peak, broad (12–16 nm) for the uncertain ones.", 7.4));
 add(new Paragraph({ heading: HeadingLevel.HEADING_2, children: [new TextRun("6.1 What was tested, and what was kept")] }));
 add(...table("Changes tested against rules fixed beforehand: reliable ≤ 4 nm across reconstructions, ≥ 23/24 synthetic within 4 nm, reliable synthetic error no worse, 28/28 null unreliable.", ["Change", "Labels (rel / unc / unrel)", "Worst reliable, across reconstructions", "Synthetic within 4 nm", "Verdict"],
   [["Previous pipeline (MIND + NGF)", "8 / 4 / 2", "3.8 nm", "23 / 24", "baseline"],
    ["Wedge-aware scoring / multistart", "9–10 / 2–4 / 1–2", "88–92 nm", "23 / 24", "dropped"],
    ["Overhang counted in full", "10 / 3 / 1", "10 nm", "19 / 24", "dropped"],
-   [[b("Overhang at half weight")], [b("9 / 3 / 2")], [b("3.8 nm")], [b("23 / 24")], [b("kept (final)")]],
+   [[b("Overhang at half weight")], [b("9 / 3 / 2")], [b("3.8 nm")], [b("23 / 24")], [b("kept")]],
    ["Depth-profile term", "7 / 5 / 2", "5.3 nm", "22 / 24", "dropped"],
    ["Affine polish (±2% stretch, shear)", "5 / 8 / 1", "5.5 nm", "23 / 24", "dropped"],
    ["Learned CNN in the 2D score", "10 / 3 / 1", "53 nm", "23 / 24", "dropped"],
-   [[b("Learned CNN as a label check")], [b("9 / 3 / 2")], [b("3.8 nm")], [b("23 / 24")], [b("kept (label)")]]],
-  [0.3, 0.17, 0.2, 0.15, 0.18], [undefined, RED, RED, GREEN, RED, RED, RED, GREEN]));
+   [[b("Learned CNN as a label check")], [b("9 / 3 / 2")], [b("3.8 nm")], [b("23 / 24")], [b("kept (label)")]],
+   ["Depth round: multi-slab 2.5D search", "10 / 3 / 1", "10.4 nm", "23 / 24", "dropped"],
+   ["Depth round: physics transfer (blur + wedge)", "10 / 3 / 1", "8.0 nm", "23 / 24", "dropped"],
+   ["Depth round: specimen mask", "9 / 4 / 1", "6.5 nm", "24 / 24", "dropped"],
+   ["Depth round: 3D MIND", "8 / 5 / 1", "51 nm", "23 / 24", "dropped"],
+   [[b("Depth round: patch-robust NCC")], [b("9 / 4 / 1")], [b("1.8 nm")], [b("23 / 24")], [b("kept (final)")]]],
+  [0.3, 0.17, 0.2, 0.15, 0.18], [undefined, RED, RED, GREEN, RED, RED, RED, GREEN, RED, RED, RED, RED, GREEN]));
 add(...figPair(K + "hard_benchmark.png", 1698, 760, 3.7, K + "learned_check.png", 1659, 887, 3.1,
   "Left: harder synthetic tests (warped up to 3 voxels, dose-blurred, depth 0–12): every reliable one is within 3.0 nm; the four placed 13–29 nm off are labelled uncertain. Right: a learned channel trained with no high-mag data finds the same spot for all 12; it now confirms every reliable label."));
 

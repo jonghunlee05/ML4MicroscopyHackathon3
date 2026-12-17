@@ -140,7 +140,9 @@ def io_overview():
     lowfoot = panels("results/low_frame/mosaic_preview.png")[2]
     tile(sq(xs[0], y0, w), lowfoot, "(4) Medium → low", "medium (blue) + 14 high-mag\nin the low-mag frame", BLUE)
     ax = fig.add_axes([xs[1] + 0.035, y0, w - 0.035, w * FW / FH])
-    labs, n, col = ["reliable", "uncertain", "unreliable"], [8, 4, 2], [GREEN, AMBER, RED]
+    fin = json.loads(Path("results/joint_final_isonet/results.json").read_text())
+    labs, col = ["reliable", "uncertain", "unreliable"], [GREEN, AMBER, RED]
+    n = [sum(v["reliability"] == x for v in fin.values()) for x in labs]
     ax.barh(labs[::-1], n[::-1], color=col[::-1], height=0.6)
     for yy, v in enumerate(n[::-1]):
         ax.text(v + 0.25, yy, str(v), va="center", fontsize=11, color=INK)
@@ -152,7 +154,7 @@ def io_overview():
     ax = sq(xs[2], y0, w); ax.axis("off")
     ax.text(0, title_y(ax, "a\nb"), "(6) Accuracy", transform=ax.transAxes, fontsize=12.5, fontweight="bold", color=INK, va="bottom")
     ax.text(0, 1.015, "error in nm\n(medium voxel = 4 nm)", transform=ax.transAxes, fontsize=9, color=INK2, va="bottom")
-    for k, (big, small) in enumerate([("0.7–3.8 nm", "reliable, across 3 reconstructions"),
+    for k, (big, small) in enumerate([("0.4–1.8 nm", "reliable, across 3 reconstructions"),
                                       ("22 / 22", "reliable synthetic tests ≤ 2.4 nm"),
                                       ("28 / 28", "impossible tests flagged")]):
         ax.text(0.02, 0.86 - k * 0.33, big, fontsize=15, fontweight="bold", color=GREEN, transform=ax.transAxes, va="top")

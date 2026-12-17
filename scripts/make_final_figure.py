@@ -190,7 +190,7 @@ def main() -> None:
 
     fig.text(0.125, 0.965, f"High → medium: shared rotation {sp['angle']:.2f}° ± {sp['angle_sd']:.2f}°, relative scale "
              f"{sp['rel_scale']:.3f} ± {sp['rel_scale_sd']:.3f} (from {len(sp['used'])} confident fits); positions from fused "
-             f"intensity + membrane + MIND evidence, refined in 3D on NCC + NGF", fontsize=10.5, color=INK_2)
+             f"intensity + membrane + MIND evidence, refined in 3D on patch NCC + NGF", fontsize=10.5, color=INK_2)
     fig.savefig(args.out, dpi=120, bbox_inches="tight", facecolor="white")
     print("wrote", args.out)
 

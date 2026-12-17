@@ -73,8 +73,8 @@ async function icon(name, color) {
   s.addText("Placing 14 high-mag tomograms inside one medium-mag tomogram, automatically, with a reliability label on every result", { placeholder: "title" });
   s.addText("Challenge 1.6 · Multiscale registration for electron tomograms\nML4Microscopy Hackathon 3 · Rosalind Franklin Institute", { placeholder: "body" });
   s.addImage({ path: FIG + "footprints.png", x: 6.15, y: 0.6, w: 3.45, h: 3.45, objectName: "Footprints" });
-  T(s, "12 of 14 placed: 9 reliable, 3 uncertain", { x: 6.15, y: 4.15, w: 3.45, h: 0.4, fontSize: 12, color: "B8C2CC" });
-  s.addNotes("We built a pipeline that finds where each high-magnification tomogram sits in the medium-magnification one, chains through to the low-mag overview, and says how much to trust each answer. 12 of 14 placed; the 2 we can't confirm we say so.");
+  T(s, "13 of 14 placed: 9 reliable, 4 uncertain", { x: 6.15, y: 4.15, w: 3.45, h: 0.4, fontSize: 12, color: "B8C2CC" });
+  s.addNotes("We built a pipeline that finds where each high-magnification tomogram sits in the medium-magnification one, chains through to the low-mag overview, and says how much to trust each answer. 13 of 14 placed; the one we can't confirm, we say so.");
 
   // 2 problem
   pres.addSection({ title: "Problem" });
@@ -133,16 +133,16 @@ async function icon(name, color) {
   s = pres.addSlide({ masterName: "Content", sectionTitle: "Method" });
   s.addText("Idea 3: compare edge directions in 3D (NGF)", { placeholder: "title" });
   s.addImage({ path: FIG + "poster_ngf_effect.png", x: 0.5, y: 1.1, w: 9.0, h: 9.0 * 1010 / 2578, objectName: "NGF effect" });
-  T(s, [{ text: "3D objective = ½ z(NCC) + ½ z(NGF). ", options: { bold: true, color: C.text2 } }, { text: "NGF is 1 where edges are parallel, whatever the contrast; both terms are z-scored against 16 wrong poses.", options: { color: C.accent6 } }],
+  T(s, [{ text: "3D objective = ½ z(patch NCC) + ½ z(NGF). ", options: { bold: true, color: C.text2 } }, { text: "NGF is 1 where edges are parallel, whatever the contrast; NCC is averaged over a 4 × 4 patch grid; both are z-scored against 16 wrong poses.", options: { color: C.accent6 } }],
     { x: 0.5, y: 4.7, w: 9.0, h: 0.5, fontSize: 13 });
   s.addNotes("Normalised gradient fields, Haber and Modersitzki 2006. Mean of (grad v · grad t)^2 over (|grad v|^2 + eps^2)(|grad t|^2 + eps^2). Weak in raw units (0.124 at the match vs about 0.10 off target), so we z-score each term against 16 deliberately shifted poses. Effect: median worst disagreement between IsoNet, raw and deconvolved placements drops from 3.3 to 1.6 nm for reliable, 37 to 8.9 nm for uncertain. Labels at that stage unchanged at 8/4/2 (the overhang term later made ts_001 reliable: final 9/3/2). Reported NCC is still plain NCC.");
 
   // 7 results
   pres.addSection({ title: "Results" });
   s = pres.addSlide({ masterName: "Content", sectionTitle: "Results" });
-  s.addText("9 reliable, 3 uncertain, 2 unreliable", { placeholder: "title" });
+  s.addText("9 reliable, 4 uncertain, 1 unreliable", { placeholder: "title" });
   s.addImage({ path: FIG + "footprints.png", x: 0.5, y: 1.15, w: 4.1, h: 4.1, objectName: "Footprints" });
-  const leg = [[HEX.accent3, "solid", "9 reliable", "NCC ≥ 0.2, margin ≥ 4 z, restarts agree ≤ 1 voxel, CNN agrees"], [HEX.accent4, "dash", "3 uncertain", "position clear, depth not: restarts spread 4.5–23 nm"], [HEX.accent5, "sysDot", "2 unreliable", "weak 3D match: candidate only"]];
+  const leg = [[HEX.accent3, "solid", "9 reliable", "NCC ≥ 0.2, margin ≥ 4 z, restarts agree ≤ 1 voxel, CNN agrees"], [HEX.accent4, "dash", "4 uncertain", "position clear; depth loose or 3D match weak"], [HEX.accent5, "sysDot", "1 unreliable", "ts_008: weak match, candidate only"]];
   leg.forEach(([col, dash, h, t], k) => {
     const y = 1.35 + k * 1.15;
     s.addShape(pres.shapes.RECTANGLE, { x: 5.0, y: y + 0.1, w: 0.55, h: 0.55, fill: { type: "none" }, line: { color: col, width: 3, dashType: dash }, objectName: "Legend " + h });
@@ -152,7 +152,7 @@ async function icon(name, color) {
   s.addNotes("Be upfront: the 4.0 z margin threshold was chosen after seeing the data. Placed tomograms have 7.1–19.1, ts_008 has 2.8.");
 
   // 8 accuracy
-  const dist = { "001": ["reliable", 1.2], "002": ["uncertain", 7.3], "003": ["reliable", 3.5], "004": ["reliable", 0.7], "005": ["uncertain", 10.4], "006": ["unreliable", 8.0], "007": ["reliable", 1.1], "008": ["unreliable", 7.7], "009": ["reliable", 3.8], "010": ["uncertain", 45.1], "011": ["reliable", 1.7], "012": ["reliable", 1.1], "013": ["reliable", 1.6], "015": ["reliable", 2.4] };
+  const dist = { "001": ["reliable", 0.6], "002": ["uncertain", 7.4], "003": ["reliable", 0.4], "004": ["reliable", 0.8], "005": ["uncertain", 10.6], "006": ["uncertain", 4.1], "007": ["reliable", 1.0], "008": ["unreliable", 8.5], "009": ["reliable", 1.3], "010": ["uncertain", 5.9], "011": ["reliable", 1.8], "012": ["reliable", 0.8], "013": ["reliable", 1.6], "015": ["reliable", 1.2] };
   const order = Object.keys(dist).sort((a, b) => dist[a][1] - dist[b][1]);
   const series = ["reliable", "uncertain", "unreliable"].map((lab) => ({ name: lab, labels: order, values: order.map((t) => (dist[t][0] === lab ? dist[t][1] : 0)) }));
   s = pres.addSlide({ masterName: "Content", sectionTitle: "Results" });
@@ -162,13 +162,13 @@ async function icon(name, color) {
     chartColors: [HEX.accent3, HEX.accent4, HEX.accent5],
     showTitle: true, title: "Worst corner displacement vs IsoNet result (nm)", titleFontSize: 12, titleColor: HEX.dk2, titleFontFace: "+mn-lt",
     catAxisLabelColor: HEX.accent6, catAxisLabelFontSize: 11, catAxisLabelFontFace: "+mn-lt",
-    valAxisLabelColor: HEX.accent6, valAxisLabelFontSize: 11, valAxisLabelFontFace: "+mn-lt", valAxisMaxVal: 50,
+    valAxisLabelColor: HEX.accent6, valAxisLabelFontSize: 11, valAxisLabelFontFace: "+mn-lt", valAxisMaxVal: 12,
     valGridLine: { color: "E7E7E7", size: 0.75 }, catGridLine: { style: "none" },
     showLegend: true, legendPos: "t", legendFontSize: 12, legendColor: HEX.accent6, legendFontFace: "+mn-lt", barGapWidthPct: 40,
   });
-  T(s, "< 1 voxel", { x: 6.9, y: 1.45, w: 2.7, h: 0.8, fontSize: 38, bold: true, color: C.accent3, fontFace: THEME.headFontFace });
-  T(s, "Reliable: 0.7–3.8 nm. The medium-mag voxel is 4 nm.", { x: 6.9, y: 2.3, w: 2.6, h: 0.8, fontSize: 14, color: C.text2 });
-  T(s, "Uncertain 7.3–45 nm, unreliable 7.7–8.0 nm: labels track error as a group.", { x: 6.9, y: 3.25, w: 2.6, h: 0.8, fontSize: 14, color: C.accent6 });
+  T(s, "< ½ voxel", { x: 6.9, y: 1.45, w: 2.7, h: 0.8, fontSize: 38, bold: true, color: C.accent3, fontFace: THEME.headFontFace });
+  T(s, "Reliable: 0.4–1.8 nm. The medium-mag voxel is 4 nm.", { x: 6.9, y: 2.3, w: 2.6, h: 0.8, fontSize: 14, color: C.text2 });
+  T(s, "Uncertain 4.1–10.6 nm, unreliable 8.5 nm: labels track error as a group.", { x: 6.9, y: 3.25, w: 2.6, h: 0.8, fontSize: 14, color: C.accent6 });
   T(s, "Precision, not ground truth: a shared bias would not show.", { x: 6.9, y: 4.2, w: 2.6, h: 0.8, fontSize: 12, italic: true, color: C.accent6 });
   s.addNotes("Raw, deconvolved and IsoNet are independent processings of the same tilt series. The whole pipeline is rerun on each and we compare the worst-corner displacement of the placed box.");
 
@@ -212,7 +212,7 @@ async function icon(name, color) {
     T(s, n, { x, y: 4.35, w: 1.25, h: 0.6, fontSize: 26, bold: true, color: col, fontFace: THEME.headFontFace, valign: "middle" });
     T(s, t, { x: x + 1.3, y: 4.3, w: 1.65, h: 0.75, fontSize: 11, color: C.accent6, valign: "middle" });
   });
-  s.addNotes("24 synthetic tomograms cut from the deconvolved medium tomogram at known poses, with fine detail, independent noise and a 60 degree missing wedge; noise calibrated so the true-pose NCC is 0.45, 0.35 or 0.25, bracketing the real 0.34-0.49. Fitted against IsoNet. 23 of 24 within 4 nm; the miss is the one labelled unreliable. Caveat: synthetic data are easier than real; none showed the restart spread of the real uncertain ones. Final pipeline (overhang at half weight): largest reliable error 2.37 nm (2.44 before).");
+  s.addNotes("24 synthetic tomograms cut from the deconvolved medium tomogram at known poses, with fine detail, independent noise and a 60 degree missing wedge; noise calibrated so the true-pose NCC is 0.45, 0.35 or 0.25, bracketing the real 0.34-0.49. Fitted against IsoNet. 23 of 24 within 4 nm; the miss is the one labelled unreliable. Caveat: synthetic data are easier than real; none showed the restart spread of the real uncertain ones. Final pipeline (patch NCC, overhang at half weight): largest reliable error 2.33 nm (2.37 before patch NCC, 2.44 before the overhang term).");
 
   // 9d harder benchmark
   s = pres.addSlide({ masterName: "Content", sectionTitle: "Results" });
@@ -229,11 +229,11 @@ async function icon(name, color) {
   s = pres.addSlide({ masterName: "Content", sectionTitle: "Results" });
   s.addText("How sure is each depth?", { placeholder: "title" });
   s.addImage({ path: FIG + "kd/depth_posterior.png", x: 0.5, y: 1.15, w: 9.0, h: 9.0 * 700 / 3084, objectName: "Depth posterior figure" });
-  T(s, [{ text: "ts_001: ", options: { bold: true, color: C.text2 } }, { text: "one sharp depth, now reliable.  ", options: { color: C.accent6 } },
-    { text: "ts_005, ts_010: ", options: { bold: true, color: C.text2 } }, { text: "two separate depth peaks about 60 nm apart, so they stay uncertain.", options: { color: C.accent6 } }],
+  T(s, [{ text: "Reliable: ", options: { bold: true, color: C.text2 } }, { text: "one sharp depth (90% within 4–8 nm).  ", options: { color: C.accent6 } },
+    { text: "Uncertain: ", options: { bold: true, color: C.text2 } }, { text: "still one depth, but a broad peak (12–16 nm), so they stay uncertain.", options: { color: C.accent6 } }],
     { x: 0.5, y: 3.4, w: 9.0, h: 0.7, fontSize: 15 });
   T(s, "The 3D score along depth, turned into a probability; the temperature is set so the reliable depths from the other two reconstructions fall inside the 90% interval (16/16).", { x: 0.5, y: 4.15, w: 9.0, h: 0.7, fontSize: 12, color: C.accent6 });
-  s.addNotes("p(z) proportional to exp((J(z) - max J)/T). Grey curve: box overhang ignored; orange: overhang counted in full. The final pipeline counts it at half weight and picks the deeper peak for 005 and 010, but the reconstructions still disagree, especially for 010 (45 nm).");
+  s.addNotes("p(z) proportional to exp((J(z) - max J)/T). Grey curve: box overhang ignored; orange: overhang counted in full (earlier scans). A rescan of the final fits at half weight gives one depth mode for every tomogram (p at least 0.88); the second peaks in these curves came from alternative in-plane poses. Uncertain ones have a broad peak: 90 percent interval 12-16 nm against 4-8 nm.");
 
   // 9f learned cross-check
   s = pres.addSlide({ masterName: "Content", sectionTitle: "Results" });
@@ -251,10 +251,10 @@ async function icon(name, color) {
   pres.addSection({ title: "Close" });
   s = pres.addSlide({ masterName: "DarkList", sectionTitle: "Close" });
   s.addText("What we can't claim yet, and what's next", { placeholder: "title" });
-  await iconRow(s, "MdHelpOutline", "ts_006 and ts_008 unconfirmed", "Their 2D margins beat every null tomogram, and the CNN agrees, but the 3D NCC is only 0.10 and 0.16.", 0.6, 1.5, 8.2, true);
-  await iconRow(s, "MdLayers", "ts_005 and ts_010: two possible depths", "Floor-plan position solid; the depth has two peaks. Counting the overhang at half weight picks the deeper one, but the reconstructions still disagree.", 0.6, 2.5, 8.2, true);
+  await iconRow(s, "MdHelpOutline", "ts_008 unconfirmed, ts_006 weak", "Their 2D margins beat every null tomogram and the CNN agrees, but the 3D NCC is only 0.16 and 0.11.", 0.6, 1.5, 8.2, true);
+  await iconRow(s, "MdLayers", "ts_002, ts_005, ts_010: depth loose", "Floor-plan position solid; the depth has one broad peak, so restarts and reconstructions disagree by 6–11 nm.", 0.6, 2.5, 8.2, true);
   await iconRow(s, "MdStraighten", "No fiducials", "True error comes from synthetic tomograms, which are easier than real data.", 0.6, 3.5, 8.2, true);
-  T(s, "Next: more data on the two-depth cases · spot checks · a CNN check for depth, not only position", { x: 0.6, y: 4.65, w: 8.8, h: 0.4, fontSize: 14, color: "B8C2CC" });
+  T(s, "Next: sharper depth evidence for the uncertain four · spot checks · a CNN check for depth, not only position", { x: 0.6, y: 4.65, w: 8.8, h: 0.4, fontSize: 14, color: "B8C2CC" });
 
   // backups
   pres.addSection({ title: "Backup" });
@@ -272,7 +272,7 @@ async function icon(name, color) {
   T(s, "Medium → low, where resolutions are closer: SSIM 0.49", { x: 0.5, y: 3.6, w: 9.0, h: 0.5, fontSize: 14, color: C.accent6 });
 
   s = pres.addSlide({ masterName: "Content", sectionTitle: "Backup" });
-  s.addText("Backup: variants tested", { placeholder: "title" });
+  s.addText("Backup: variants tested (round 1)", { placeholder: "title" });
   const hd = (t) => ({ text: t, options: { bold: true, color: "FFFFFF", fill: { color: HEX.dk2 } } });
   const rows = [[hd("Variant"), hd("IsoNet labels"), hd("Worst cross-rec., reliable"), hd("Synthetic ≤ 4 nm"), hd("min / tomogram")],
     ["Previous (MIND + NGF)", "8 / 4 / 2", "3.8 nm", "23 / 24", "3.7"],
@@ -281,7 +281,7 @@ async function icon(name, color) {
     ["+ both", "10 / 2 / 2", { text: "89 nm", options: { color: HEX.accent5 } }, "23 / 24", "15.0"],
     ["+ overhang counted in full", "10 / 3 / 1", { text: "10 nm", options: { color: HEX.accent5 } }, { text: "19 / 24", options: { color: HEX.accent5 } }, "7.0"],
     ["+ overhang at weight 0.25", "9 / 3 / 2", { text: "10 nm", options: { color: HEX.accent5 } }, "23 / 24", "5.6"],
-    [{ text: "+ overhang at weight 0.5 (final)", options: { bold: true } }, { text: "9 / 3 / 2", options: { bold: true } }, { text: "3.8 nm", options: { bold: true, color: HEX.accent3 } }, { text: "23 / 24", options: { bold: true } }, "7.7"],
+    ["+ overhang at weight 0.5 (kept)", "9 / 3 / 2", { text: "3.8 nm", options: { color: HEX.accent3 } }, "23 / 24", "7.7"],
     ["+ depth profile", "7 / 5 / 2", { text: "5.3 nm", options: { color: HEX.accent5 } }, { text: "22 / 24", options: { color: HEX.accent5 } }, "6.6"],
     ["+ affine polish ±2%", "5 / 8 / 1", { text: "5.5 nm", options: { color: HEX.accent5 } }, "23 / 24", "14.8"],
     ["+ CNN in the 2D score", "10 / 3 / 1", { text: "53 nm", options: { color: HEX.accent5 } }, "23 / 24", "6.3"]];
@@ -289,10 +289,22 @@ async function icon(name, color) {
   T(s, "Rules fixed beforehand: reliable ≤ 4 nm across reconstructions, ≥ 23/24 synthetic within 4 nm, reliable synthetic error no worse, 28/28 null unreliable. Only the overhang at weight 0.5 passed (the CNN was then adopted as a label check instead).", { x: 0.5, y: 4.4, w: 9.0, h: 0.75, fontSize: 13, color: C.accent6 });
 
   s = pres.addSlide({ masterName: "Content", sectionTitle: "Backup" });
+  s.addText("Backup: depth variants (round 2)", { placeholder: "title" });
+  const rows2 = [[hd("Variant"), hd("IsoNet labels"), hd("Worst cross-rec., reliable"), hd("Synthetic ≤ 4 nm"), hd("Reliable synth. max")],
+    ["Previous (overhang 0.5)", "9 / 3 / 2", "3.8 nm", "23 / 24", "2.37 nm"],
+    ["Multi-slab 2.5D search", "10 / 3 / 1", { text: "10.4 nm", options: { color: HEX.accent5 } }, "23 / 24", "2.37 nm"],
+    ["Physics transfer (blur + cone)", "10 / 3 / 1", { text: "8.0 nm", options: { color: HEX.accent5 } }, "23 / 24", { text: "3.37 nm", options: { color: HEX.accent5 } }],
+    ["3D MIND in the objective", "8 / 5 / 1", { text: "50.8 nm", options: { color: HEX.accent5 } }, "23 / 24", { text: "3.53 nm", options: { color: HEX.accent5 } }],
+    ["Specimen mask", "9 / 4 / 1", { text: "6.5 nm", options: { color: HEX.accent5 } }, "24 / 24", { text: "2.96 nm", options: { color: HEX.accent5 } }],
+    [{ text: "Patch-robust NCC (final)", options: { bold: true } }, { text: "9 / 4 / 1", options: { bold: true } }, { text: "1.8 nm", options: { bold: true, color: HEX.accent3 } }, { text: "23 / 24", options: { bold: true } }, { text: "2.33 nm", options: { bold: true, color: HEX.accent3 } }]];
+  s.addTable(rows2, { x: 0.5, y: 1.1, w: 9.0, colW: [2.6, 1.5, 2.1, 1.5, 1.3], fontSize: 12, color: HEX.dk1, fontFace: "Calibri", border: { type: "solid", pt: 0.75, color: "C9CED4" }, rowH: 0.32, objectName: "Depth variant table" });
+  T(s, "Same four rules. Only patch NCC passed: the box is scored as a 4 × 4 grid of patches weighted by structure, so one blank or damaged region cannot pull the depth. Fitting all three reconstructions jointly made the uncertain ones stable (11 / 2 / 1) but removes the independent cross-check, so it is not used.", { x: 0.5, y: 3.6, w: 9.0, h: 1.2, fontSize: 13, color: C.accent6 });
+
+  s = pres.addSlide({ masterName: "Content", sectionTitle: "Backup" });
   s.addText("Backup: compute and reproducibility", { placeholder: "title" });
   await iconRow(s, "MdCloudDownload", "Streaming data", "Zenodo archives read on the fly and stopped early: 7.3 GB of 72 GB.", 0.5, 1.3, 8.3);
   await iconRow(s, "MdMemory", "CPU for everything but the CNN", "GitHub Actions and Kaggle; joint fit ~3–5 min per tomogram. CNN: 63 GPU minutes.", 0.5, 2.2, 8.3);
-  await iconRow(s, "MdCode", "One command per step", "Free fit, joint fit, export, medium → low; 18 unit tests (see README).", 0.5, 3.1, 8.3);
+  await iconRow(s, "MdCode", "One command per step", "Free fit, joint fit, export, medium → low; 26 unit tests (see README).", 0.5, 3.1, 8.3);
   await iconRow(s, "MdVerified", "Clean-copy check passed", "Fresh clone on GitHub, README install: 18/18 tests pass; ts_003 and ts_012 reproduced to within 0.01 nm, same labels and CNN check (final pipeline).", 0.5, 4.0, 8.3);
 
   await pres.writeFile({ fileName: OUT });

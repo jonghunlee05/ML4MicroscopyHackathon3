@@ -313,3 +313,21 @@ def test_patch_ncc_is_one_for_identical_volumes():
 
     v = np.random.default_rng(0).standard_normal((10, 40, 40))
     assert abs(patch_ncc(v, v, np.ones(v.shape, bool), patch_grid(v)) - 1.0) < 1e-9
+
+
+def test_patch_check_agrees_for_identical_volumes():
+    from scipy.ndimage import gaussian_filter
+
+    from hackathon_alignment.patch_check import agreement, apply_patch_check, patch_shifts
+
+    rng = np.random.default_rng(0)
+    med = gaussian_filter(rng.normal(size=(40, 120, 120)), 1.5).astype(np.float32)
+    high = med[10:30, 20:100, 20:100].copy()
+    M = np.eye(4)
+    M[:3, 3] = [10, 20, 20]
+    res = patch_shifts(med, high, M, (1.0, 1.0, 1.0), radius=2)
+    ag = agreement(res, 4.0)
+    assert ag["n_patches"] == 16 and ag["disagreement_nm"] < 0.5
+    assert apply_patch_check("reliable", ag) == "reliable"
+    assert apply_patch_check("reliable", {"disagreement_nm": 9.0}) == "uncertain"
+    assert apply_patch_check("uncertain", {"disagreement_nm": 0.0}) == "uncertain"

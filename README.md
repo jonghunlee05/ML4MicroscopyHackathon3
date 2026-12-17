@@ -9,30 +9,36 @@ Every placement gets a reliability label and an accuracy estimate.
 
 ## Results at a glance
 
-> **Final result (high → medium, IsoNet reconstruction): 9 reliable, 3 uncertain, 2 unreliable.**
-> 12 of 14 tomograms are placed; the 2 *unreliable* ones are reported as candidate positions only.
+> **Final result (high → medium, IsoNet reconstruction): 9 reliable, 4 uncertain, 1 unreliable.**
+> 13 of 14 tomograms are placed (9 reliable, 4 uncertain); the 1 *unreliable* one (ts_008) is reported as a
+> candidate position only.
 >
 > Other counts in this README are not the result: the re-runs on the raw and deconvolved reconstructions
-> (11 / 2 / 1 and 9 / 4 / 1) are the consistency check; the variants that reach 10 *reliable* were tested and
-> rejected because a "reliable" placement then moved 10–89 nm between reconstructions (table below); and
-> 8 / 4 / 2 is the earlier pipeline, before the overhang term.
+> (11 / 1 / 2 and 10 / 3 / 1) are the consistency check; the variants that reach 10 or more *reliable* were
+> tested and rejected because a "reliable" placement then moved 8–89 nm between reconstructions (tables below);
+> 9 / 3 / 2 is the pipeline before patch-robust NCC and 8 / 4 / 2 the one before the overhang term.
 
 | reconstruction | reliable | uncertain | unreliable | role |
 |---|---|---|---|---|
-| **IsoNet** | **9** | **3** | **2** | **the reported result** |
-| raw | 11 | 2 | 1 | consistency check |
-| deconvolved | 9 | 4 | 1 | consistency check |
+| **IsoNet** | **9** | **4** | **1** | **the reported result** |
+| raw | 11 | 1 | 2 | consistency check |
+| deconvolved | 10 | 3 | 1 | consistency check |
 
 - All tomograms share one rotation and scale relative to the medium-mag tomogram: 1.07° ± 0.17° and ×1.035 ± 0.003.
-- The reliable placements agree within **0.7–3.8 nm** (all under one 4 nm medium-mag voxel) when the whole
+- The reliable placements agree within **0.4–1.8 nm** (all under half a 4 nm medium-mag voxel) when the whole
   pipeline is rerun on the raw and the deconvolved reconstructions instead of IsoNet.
 - The final pipeline adds MIND (a local-structure descriptor) to the 2D search and NGF (gradient-direction
   agreement) to the 3D objective. NGF roughly halved the disagreement between reconstructions (table below).
   The 3D score also counts the part of a box that hangs outside the medium volume as half a mismatch
   (*partial outside penalty*, weight 0.5). It was the only one of seven tested changes that passed every check
   set before the runs, and it made ts_001 *reliable*.
+- **Patch-robust NCC (latest change):** the NCC in the 3D score is computed in 4 × 4 in-plane patches and
+  averaged with weights from how much structure each patch of the high-mag tomogram holds, so empty or badly
+  reconstructed patches count less. It was the only one of six depth-focused changes that passed every check:
+  the worst reliable disagreement between reconstructions fell from 3.8 to 1.8 nm, ts_010 from 45 to 5.9 nm and
+  ts_006 from 8.0 to 4.1 nm (it rises from *unreliable* to *uncertain*), with the benchmark unchanged.
 - **Ground-truth benchmark:** on 24 synthetic high-mag tomograms with a known pose, 23 are placed within one
-  voxel. All 22 labelled *reliable* are within 2.4 nm of the truth (median 0.8 nm). On 28 tomograms that cannot
+  voxel. All 22 labelled *reliable* are within 2.4 nm of the truth (max 2.33, median 0.8 nm). On 28 tomograms that cannot
   match (real ones mirrored or rotated), the pipeline labels all 28 *unreliable* (details below).
 - **Learned check in the label:** a CNN trained without any high-mag data must confirm each *reliable*
   placement (its own best 2D peak within 4 medium voxels), or the label drops to *uncertain*. It confirms all
@@ -49,9 +55,10 @@ Every placement gets a reliability label and an accuracy estimate.
 
 | tomogram | label | NCC | why |
 |---|---|---|---|
-| 001, 003, 004, 007, 009, 011, 012, 013, 015 | reliable | 0.34–0.46 | clear winner, restarts agree to ≤ 3.7 nm, reconstructions agree to 0.7–3.8 nm |
-| 002, 005, 010 | uncertain | 0.32–0.50 | in-plane position is clear, the depth is not: 005 and 010 have two candidate depths ~15 voxels apart, 002 a broad one (see the depth posterior below); restarts spread 4.5–23 nm |
-| 006, 008 | unreliable | 0.10, 0.16 | weak 3D match; candidate position only |
+| 001, 003, 004, 007, 009, 011, 012, 013, 015 | reliable | 0.34–0.46 | clear winner, restarts agree to ≤ 3.7 nm, reconstructions agree to 0.4–1.8 nm |
+| 002, 005, 010 | uncertain | 0.32–0.50 | in-plane position is clear, the depth is not: restarts spread 4.3–25.5 nm, reconstructions 5.9–10.6 nm apart; the depth has one broad peak (see the depth posterior below) |
+| 006 | uncertain | 0.11 | restarts and reconstructions now agree (2.3 / 4.1 nm), but the 3D match is weak (NCC < 0.2) |
+| 008 | unreliable | 0.16 | weak 3D match and no clear 2D winner (margin 2.8 z); candidate position only |
 
 ## Method
 
@@ -71,8 +78,10 @@ mapping a high-mag voxel to a low-mag voxel. `transforms.json` gives it in voxel
    with the FFT (correlation = one multiplication in frequency space, N log N instead of N² for all ~1 million
    positions), so there is no starting guess to get wrong.
 2. **Refine in 3D.** A depth sweep, then a 7-parameter Powell refinement: in-plane angle, two tilts, 3D shift
-   and scale. The objective is J = ½·z(NCC) + ½·z(NGF). Each term is z-scored against 16 deliberately wrong
-   poses of the same tomogram, so the two are on the same scale. NGF (normalised gradient fields) measures
+   and scale. The objective is J = ½·z(NCC_patch) + ½·z(NGF). Each term is z-scored against 16 deliberately wrong
+   poses of the same tomogram, so the two are on the same scale. NCC_patch is the NCC of each of 4 × 4 in-plane
+   patches (full depth), averaged with weights from the variance of that patch of the high-mag tomogram, capped
+   at twice the median so that no patch dominates (patches less than half inside the volume are skipped). NGF (normalised gradient fields) measures
    whether edges point the same way in both volumes, so it does not care about contrast differences.
    A box may hang partly above or below the medium volume; that part counts as no match at half weight
    (NCC × √(E_in / (E_in + ½E_out)), NGF × f / (f + ½(1 − f)), with E the template energy and f the fraction
@@ -126,7 +135,7 @@ mapping a high-mag voxel to a low-mag voxel. `transforms.json` gives it in voxel
    ts_006 and ts_008 its top peak is their current candidate position. Results:
    `results/improvements/learned_synthetic/`.
    - *In the fused 2D score* (`learned-fusion.yml`): **not adopted.** Margins rise by 3–5 z and the benchmark
-     is as good as the final pipeline (23/24, reliable max 2.37 nm, 28/28 null), but ts_009 stays *reliable*
+     is as good as the pipeline at that stage (23/24, reliable max 2.37 nm, 28/28 null), but ts_009 stays *reliable*
      while moving 52.8 nm between reconstructions: on raw and deconvolved data the learned channel pulls it to
      a spot with a worse 3D match. Results: `results/learned_fusion_*`, `results/variants_learned/`.
    - *As a reliability check* (`learned-check.yml`, `scripts/learned_check.py`): **adopted** (see the labels below).
@@ -145,9 +154,9 @@ mapping a high-mag voxel to a low-mag voxel. `transforms.json` gives it in voxel
 
 The learned check never moves a placement; it can only turn *reliable* into *uncertain*. The rule was fixed
 before testing it: no real reliable tomogram that agrees across reconstructions may be demoted, and at most
-one correct reliable synthetic case. Result: nothing demoted (real 14/14 agree on every reconstruction,
-0.6–2.5 voxels; synthetic 24/24, median 0.7 voxels), and 0 of 28 null tomograms agree (108 voxels or more
-apart), so a placement with no real match would be caught. It does not catch a look-alike spot that fools
+one correct reliable synthetic case. Result on the final pipeline: nothing demoted (real 14/14 agree on every
+reconstruction, at most 2.5 voxels; synthetic 24/24, median 0.7 voxels), and 0 of 28 null tomograms agree
+(106 voxels or more apart), so a placement with no real match would be caught. It does not catch a look-alike spot that fools
 both: the one synthetic miss (261 nm off, *unreliable* anyway) is also the learned model's best peak. It
 needs torch; without it `run_joint_fit.py` warns and labels with the three tests only (`--no-learned-check`).
 Results: `results/learned_check/`; `learned_agree` and `learned_dist_vox` in each `summary.csv`.
@@ -172,9 +181,9 @@ that far in angle), so none of them can match.
 | test | result |
 |---|---|
 | synthetic, within 1 voxel (4 nm) of the truth | 23 / 24 (true-pose NCC 0.45: 8/8; 0.35: 8/8; 0.25: 7/8) |
-| synthetic labelled *reliable* (22) | true error median 0.8 nm, max 2.4 nm (2.37), all within 1 voxel |
+| synthetic labelled *reliable* (22) | true error median 0.8 nm, max 2.33 nm, all within 1 voxel |
 | the one miss (NCC 0.25 level) | labelled *unreliable* (fitted NCC 0.05) |
-| null set (28) | all *unreliable*; margin median 0.2 z, max 1.4 z (threshold 4 z); NCC ≤ 0.17 |
+| null set (28) | all *unreliable*; margin median 0.2 z, max 1.4 z (threshold 4 z); NCC ≤ 0.12 |
 
 So the 4 z threshold, chosen after seeing the data, sits well above anything a non-matching tomogram reached.
 The real ts_006 (5.9 z) and ts_008 (2.8 z) both beat every null margin. Their 2D candidates are therefore
@@ -194,16 +203,21 @@ the labels stayed honest: no badly placed tomogram was called reliable.
 **Depth posterior** (`scripts/depth_posterior.py`, `make_posterior_figure.py`). The depth scan scores each
 fitted box along the depth axis. Turned into probabilities, p(z) ∝ exp((J(z) − max J) / T), with the temperature
 T chosen as the smallest for which the 90% interval on IsoNet covers the raw and deconvolved depths of the
-reliable tomograms (16/16). ts_001's depth is sharp; ts_005 and ts_010 each have two separate depth peaks,
-which is why they stay *uncertain*. The curves come from scans of the previous fits, with the box overhang
-either ignored or counted in full; the final pipeline (half weight) sits between the two.
+reliable tomograms (16/16). ts_001's depth is sharp. A re-scan along each final pose's own depth axis
+(`results/depth_ideas/depth_posterior`) gives one peak for every tomogram (p ≥ 0.88): the uncertain ones have a
+broad peak (90% interval 12–16 nm, against 4–8 nm for the reliable ones), not two depths. The second depth
+seen for ts_005 and ts_010 in the figure belongs to a different pose (another tilt and position, from the
+earlier variant fits), which is why they stay *uncertain*. The curves in the figure come from scans of the
+earlier fits, with the box overhang either ignored or counted in full.
 
 ![depth posterior](docs/figures/kd/depth_posterior.png)
 
-**Tested: wedge-aware scoring, a multistart optimiser, outside penalties, a depth-profile term and an affine polish.**
+**Tested: wedge-aware scoring, a multistart optimiser, outside penalties, a depth-profile term and an affine polish**
+(first round), **then six changes aimed at the depth** (second round, below).
 Each was compared with the same checks, fixed before the runs: worst cross-reconstruction disagreement of a
 reliable tomogram ≤ 4 nm, ≥ 23/24 synthetic within 4 nm, largest synthetic error among *reliable* no worse than
-before, and all 28 null tomograms *unreliable*. Only the partial outside penalty at weight 0.5 passed.
+before, and all 28 null tomograms *unreliable*. In the first round only the partial outside penalty at weight 0.5
+passed; in the second only patch-robust NCC.
 
 - *Wedge-aware scoring* (`--wedge-tilt 55`) compares the volumes only on the Fourier region both tilt series
   measured. The tilt axis is y, and the power falls off past about 50–60° at both magnifications.
@@ -216,8 +230,8 @@ before, and all 28 null tomograms *unreliable*. Only the partial outside penalty
 - *Depth profile* added a term comparing how much structure each slice holds, top to bottom.
 - *Affine polish* let the last refinement also fit two stretches and three shears (±2%).
 
-Only the bold row is the pipeline; every other row was tested and rejected, even where it labels more
-tomograms *reliable*.
+First round. The bold row was the pipeline after it; every other row was tested and rejected, even where it
+labels more tomograms *reliable*.
 
 | variant | IsoNet labels (rel/unc/unrel) | worst cross-reconstruction, reliable | synthetic within 4 nm | min / tomogram |
 |---|---|---|---|---|
@@ -227,7 +241,7 @@ tomograms *reliable*.
 | + both | 10 / 2 / 2 | 89 nm | 23 / 24 | 15.0 |
 | + outside penalty (full) | 10 / 3 / 1 | 10 nm | 19 / 24 | 7.0 |
 | + partial outside penalty 0.25 | 9 / 3 / 2 | 10 nm | 23 / 24 | 5.6 |
-| **+ partial outside penalty 0.5 (final)** | **9 / 3 / 2** | **3.8 nm** | **23 / 24** | 7.7 |
+| **+ partial outside penalty 0.5 (kept)** | **9 / 3 / 2** | **3.8 nm** | **23 / 24** | 7.7 |
 | + depth profile | 7 / 5 / 2 | 5.3 nm | 22 / 24 | 6.6 |
 | + affine polish ±2% | 5 / 8 / 1 | 5.5 nm | 23 / 24 | 14.8 |
 | + learned channel in the 2D score | 10 / 3 / 1 | 53 nm | 23 / 24 | 6.3 |
@@ -247,6 +261,31 @@ with restarts agreeing to 3.4–3.7 nm instead of 0.6–1.6 nm. The depth profil
 worse and were removed from the code.
 Details: `results/variants/`, `results/improvements/` (with `morning_report.md`), `scripts/compare_variants.py`.
 
+**Second round: the depth** (`.github/workflows/depth-ideas.yml`, run 50077335503, `src/hackathon_alignment/depth_ideas.py`).
+Across reconstructions the in-plane position of every tomogram agrees within about 3 nm; what moves is the
+depth (ts_010: 20 nm in z). Each change below was added to the pipeline above and run on all three
+reconstructions and the full benchmark. Only the bold row is the pipeline now.
+
+| variant | IsoNet labels (rel/unc/unrel) | worst cross-reconstruction, reliable | synthetic within 4 nm | synthetic reliable max | min / tomogram |
+|---|---|---|---|---|---|
+| before (partial outside 0.5) | 9 / 3 / 2 | 3.8 nm | 23 / 24 | 2.37 nm | 7.7 |
+| **+ patch-robust NCC (final)** | **9 / 4 / 1** | **1.8 nm** | **23 / 24** | **2.33 nm** | 6.1 |
+| + multi-slab 2.5D 2D evidence | 10 / 3 / 1 | 10.4 nm | 23 / 24 | 2.37 nm | 6.3 |
+| + physics transfer (fitted blur + missing wedge) | 10 / 3 / 1 | 8.0 nm | 23 / 24 | 3.37 nm | 6.9 |
+| + specimen mask | 9 / 4 / 1 | 6.5 nm | 24 / 24 | 2.96 nm | 9.6 |
+| + 3D MIND in the 3D score | 8 / 5 / 1 | 51 nm | 23 / 24 | 3.53 nm | 22.2 |
+
+- The variants that reach 10 *reliable* again make ts_005 look certain while it still moves 8–10 nm between
+  reconstructions.
+- The physics fit finds only mild blur (about 0.6 voxel, the same in-plane and in depth) and a narrow missing
+  cone (±70–80°) in the medium tomogram, so z-blur does not explain the depth problem.
+- *Joint registration across reconstructions* (IsoNet, raw and deconvolved scored together at one pose) gives
+  11 / 2 / 1 and keeps every reliable tomogram within 3.7 nm of its final place, but it cannot be checked: the
+  cross-reconstruction test is no longer independent and the benchmark has only one reconstruction. Not adopted.
+- The Zenodo archives, as far as they could be listed (8–14 GB of each), hold reconstructions and IsoNet files
+  but no tilt series, so a tilt-series (parallax) approach is not possible with this data.
+- Report: `results/depth_ideas/depth_report.md`, table `results/variants_depth/`.
+
 The organiser's SSIM score is computed too, but it is low everywhere (0.07–0.25) and once ranked a clearly
 wrong fit highest, so it is not used for decisions.
 
@@ -257,6 +296,8 @@ wrong fit highest, so it is not used for decisions.
 | `results/joint_final_isonet/` | final high→medium fit: `results.json`, `summary.csv`, one overlay PNG per tomogram |
 | `results/joint_final_isonet/aligned/transforms.json` | matrices (voxel zyx, Å zyx and xyz), labels, footprint boxes |
 | `results/joint_final_{raw,deconv}/` | the same fit on the other reconstructions (accuracy check) |
+| `results/joint_prepatch_*` | the pipeline before patch-robust NCC (9 / 3 / 2), for comparison |
+| `results/depth_ideas/`, `results/variants_depth/` | second-round (depth) variants, joint registration, physics fit, depth re-scan, archive listing; `depth_report.md` |
 | `results/joint_mind_ngf_*`, `results/joint_mind_*`, `results/joint_fused_*` | the previous fit (no outside term), MIND without NGF, and the NCC-only fit (for comparison) |
 | `results/improvements/` | overnight variant tests, harder benchmark, depth posterior, layout check, learned channel v2; `morning_report.md` |
 | `results/free_medium_to_low/` | medium→low fit |
@@ -322,7 +363,7 @@ python scripts/fetch_zenodo.py --sets medium_isonet high_isonet --out data
 LOW=$(ls data/medium_isonet/*.mrc)
 # 2. free fit (also gives the shared rotation/scale)
 python scripts/run_alignment.py --low "$LOW" --high "data/high_isonet/*.mrc" --out results/free
-# 3. joint fit: intensity + membrane + MIND, NCC + NGF in 3D, overhang at half weight (the defaults with --evidence fused)
+# 3. joint fit: intensity + membrane + MIND, patch NCC + NGF in 3D, overhang at half weight (the defaults with --evidence fused)
 python scripts/run_joint_fit.py --low "$LOW" --high data/high_isonet/*.mrc \
     --free-results results/free/results.json --evidence fused --slab 0 50 --out results/joint_final
 # 4. aligned volumes and mosaic
@@ -347,11 +388,12 @@ reconstructions), `low-medium.yml`, `benchmark.yml` (benchmark, null test, low-f
 `joint-fit-v2.yml` (wedge / multistart comparison), `depth-scan.yml` and `joint-fit-v3.yml` (depth diagnosis and the outside penalty), `improvements.yml` (partial penalty, depth profile, affine polish, harder benchmark, learned channel v2), `learned-fusion.yml` (learned channel in the fused 2D score, low-frame chain), `learned-check.yml` (learned reliability check) and `clean-copy.yml` (fresh install, tests, README joint fit vs committed results).
 
 Tests: `pytest tests/` (about 2 min; checked on a fresh clone with Python 3.13 by `.github/workflows/clean-copy.yml`, README install with torch: 18/18 pass, and the README joint fit on ts_003 and ts_012 matches the committed final placements to within 0.01 nm with the same labels). They cover recovery of known transforms on synthetic data, the joint fit, the export
-line-up, the occupied-area exclusion, MIND, NGF, the wedge mask, the multistart, the outside-penalty and partial-penalty options and the learned check (18 tests).
+line-up, the occupied-area exclusion, MIND, NGF, the wedge mask, the multistart, the outside-penalty and partial-penalty options, the learned check and the depth-round variants (26 tests).
 
 ## Code
 
-- `src/hackathon_alignment/align.py`: search, refinement (NCC + NGF objective), joint fit, stability.
+- `src/hackathon_alignment/align.py`: search, refinement (patch NCC + NGF objective), joint fit, stability.
+- `depth_ideas.py`: patch-robust NCC (used) and the tested depth variants (multi-slab, physics transfer, 3D MIND, specimen mask).
 - `channels.py`: evidence maps (intensity, membrane, MIND) and fusion.
 - `learned.py`: Siamese CNN channel and the learned reliability check.
 - `export.py`: resampling and mosaic.
@@ -364,12 +406,12 @@ line-up, the occupied-area exclusion, MIND, NGF, the wedge mask, the multistart,
 
 ## Limits
 
-- 006 and 008 have candidate positions that the three reconstructions roughly agree on, and that fit the
-  layout. Their margins (5.9 and 2.8 z) beat all 28 null tomograms (max 1.4 z), and the learned channel picks
-  the same positions, but their 3D match is weak, so they are not claimed.
-- ts_005 and ts_010 have two plausible depths about 15 medium voxels apart, and ts_002 a broad one; the
-  in-plane position is solid. Counting the box overhang at half weight moved 005 and 010 to the deeper peak,
-  but the reconstructions still disagree, so they stay *uncertain*.
+- 006 and 008 have candidate positions that the three reconstructions roughly agree on (4.1 and 8.5 nm), and
+  that fit the layout. Their margins (5.9 and 2.8 z) beat all 28 null tomograms (max 1.4 z), and the learned
+  channel picks the same positions, but their 3D match is weak (NCC 0.11 and 0.16): 006 is *uncertain*, 008
+  is not claimed.
+- ts_002, ts_005 and ts_010 have a solid in-plane position but a broad depth: restarts spread 4.3–25.5 nm and
+  the reconstructions disagree by 5.9–10.6 nm, so they stay *uncertain*.
 - Rigid and affine-scale only; no non-rigid distortion.
 - The cross-reconstruction figures are consistency, not distance to ground truth. The benchmark supplies true
   error, but on synthetic tomograms derived from the medium volume, which are easier than real high-mag data.

@@ -160,9 +160,9 @@ async function icon(name, color) {
   // 8. result
   pres.addSection({ title: "Results" });
   s = pres.addSlide({ masterName: "Content", sectionTitle: "Results" });
-  s.addText("Result: 12 of 14 placed", { placeholder: "title" });
+  s.addText("Result: 13 of 14 placed", { placeholder: "title" });
   s.addImage({ path: FIG + "footprints.png", x: 0.5, y: 1.15, w: 4.15, h: 4.15, objectName: "Footprints" });
-  const legend = [[HEX.accent3, "9", "reliable", "all checks pass and the AI agrees", "solid"], [HEX.accent4, "3", "uncertain", "right spot, but the depth is not settled", "dash"], [HEX.accent5, "2", "not trusted yet", "shown as a best guess only", "sysDot"]];
+  const legend = [[HEX.accent3, "9", "reliable", "all checks pass and the AI agrees", "solid"], [HEX.accent4, "4", "uncertain", "right spot, but the depth is not settled", "dash"], [HEX.accent5, "1", "not trusted yet", "shown as a best guess only", "sysDot"]];
   legend.forEach(([col, n, h, t, dash], i) => {
     const y = 1.45 + i * 1.2;
     s.addShape(pres.shapes.RECTANGLE, { x: 5.1, y: y + 0.12, w: 0.6, h: 0.6, fill: { type: "none" }, line: { color: col, width: 3, dashType: dash }, objectName: "Legend box " + h });
@@ -172,7 +172,7 @@ async function icon(name, color) {
   });
 
   // 9. trust
-  const dist = { "001": ["reliable", 1.2], "002": ["uncertain", 7.3], "003": ["reliable", 3.5], "004": ["reliable", 0.7], "005": ["uncertain", 10.4], "006": ["unreliable", 8.0], "007": ["reliable", 1.1], "008": ["unreliable", 7.7], "009": ["reliable", 3.8], "010": ["uncertain", 45.1], "011": ["reliable", 1.7], "012": ["reliable", 1.1], "013": ["reliable", 1.6], "015": ["reliable", 2.4] };
+  const dist = { "001": ["reliable", 0.6], "002": ["uncertain", 7.4], "003": ["reliable", 0.4], "004": ["reliable", 0.8], "005": ["uncertain", 10.6], "006": ["uncertain", 4.1], "007": ["reliable", 1.0], "008": ["unreliable", 8.5], "009": ["reliable", 1.3], "010": ["uncertain", 5.9], "011": ["reliable", 1.8], "012": ["reliable", 0.8], "013": ["reliable", 1.6], "015": ["reliable", 1.2] };
   const order = Object.keys(dist).sort((a, b) => dist[a][1] - dist[b][1]);
   const series = ["reliable", "uncertain", "unreliable"].map((lab) => ({ name: lab === "unreliable" ? "not trusted yet" : lab, labels: order, values: order.map((t) => (dist[t][0] === lab ? dist[t][1] : 0)) }));
   s = pres.addSlide({ masterName: "Content", sectionTitle: "Results" });
@@ -182,13 +182,13 @@ async function icon(name, color) {
     chartColors: [HEX.accent3, HEX.accent4, HEX.accent5],
     showTitle: true, title: "How far the answer moves (nm) · tomograms sorted", titleFontSize: 13, titleColor: HEX.dk2, titleFontFace: "+mn-lt",
     catAxisLabelColor: HEX.accent6, catAxisLabelFontSize: 11, catAxisLabelFontFace: "+mn-lt",
-    valAxisLabelColor: HEX.accent6, valAxisLabelFontSize: 11, valAxisLabelFontFace: "+mn-lt", valAxisMaxVal: 50,
+    valAxisLabelColor: HEX.accent6, valAxisLabelFontSize: 11, valAxisLabelFontFace: "+mn-lt", valAxisMaxVal: 12,
     valGridLine: { color: "E7E7E7", size: 0.75 }, catGridLine: { style: "none" },
     showLegend: true, legendPos: "t", legendFontSize: 12, legendColor: HEX.accent6, legendFontFace: "+mn-lt", barGapWidthPct: 40,
   });
-  s.addText("< 4 nm", { x: 6.9, y: 1.5, w: 2.6, h: 0.9, fontSize: 44, bold: true, color: C.accent3, fontFace: THEME.headFontFace, margin: 0, isTextBox: true });
-  s.addText("is how far any reliable placement moves: under one pixel of the medium image.", { x: 6.9, y: 2.4, w: 2.6, h: 1.2, fontSize: 14, color: C.text2, margin: 0, isTextBox: true });
-  s.addText("The uncertain ones move 7–45 nm, because their depth is not settled: the labels warn about exactly these.", { x: 6.9, y: 3.7, w: 2.6, h: 1.2, fontSize: 14, color: C.accent6, margin: 0, isTextBox: true });
+  s.addText("< 2 nm", { x: 6.9, y: 1.5, w: 2.6, h: 0.9, fontSize: 44, bold: true, color: C.accent3, fontFace: THEME.headFontFace, margin: 0, isTextBox: true });
+  s.addText("is how far any reliable placement moves: under half a pixel of the medium image.", { x: 6.9, y: 2.4, w: 2.6, h: 1.2, fontSize: 14, color: C.text2, margin: 0, isTextBox: true });
+  s.addText("The uncertain ones move 4–11 nm, because their depth is not settled: the labels warn about exactly these.", { x: 6.9, y: 3.7, w: 2.6, h: 1.2, fontSize: 14, color: C.accent6, margin: 0, isTextBox: true });
 
   // 9b. known answers
   s = pres.addSlide({ masterName: "Content", sectionTitle: "Results" });
@@ -236,7 +236,7 @@ async function icon(name, color) {
   pres.addSection({ title: "What's next" });
   s = pres.addSlide({ masterName: "DarkList", sectionTitle: "What's next" });
   s.addText("What's still open", { placeholder: "title" });
-  const open = [["MdHelpOutline", "2 tomograms (006, 008) not confirmed", "Their best guess fits the layout and the AI agrees, but the 3D match is weak."], ["MdLayers", "2 tomograms (005, 010) have two possible depths", "Where they sit side to side is clear; how deep is not. The 3D score has two equally good depths, so they stay 'uncertain'."], ["MdStraighten", "Practice images are still easier than real ones", "A harder set (bent, blurred, shallow) passed: every 'reliable' one within 3 nm. Real damage could be worse."]];
+  const open = [["MdHelpOutline", "1 tomogram (008) not confirmed", "Its best guess fits the layout and the AI agrees, but the 3D match is weak."], ["MdLayers", "4 tomograms (002, 005, 006, 010) uncertain", "Where they sit side to side is clear; how deep is less sure. The 3D score has one broad peak in depth, so they stay 'uncertain'."], ["MdStraighten", "Practice images are still easier than real ones", "A harder set (bent, blurred, shallow) passed: every 'reliable' one within 3 nm. Real damage could be worse."]];
   for (let i = 0; i < open.length; i++) {
     const [ic, h, t] = open[i];
     const y = 1.5 + i * 1.2;

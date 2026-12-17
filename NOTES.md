@@ -287,7 +287,26 @@ fused 17.7. Every channel finds the reference position for all 12. Slab alone he
   deconvolved sits ~20 nm shallower, outside its interval.
 - Archive listing jobs broke off after 8–14 GB each (stream dropped); what was read holds reconstructions and
   IsoNet files only, no tilt stacks (.st/.mdoc/.xf). Partial: results/depth_ideas/archive_listing.
-- Not adopted yet (needs approval); the final pipeline is unchanged.
+- **Adopted (17 Dec, user approval): patch-robust NCC is the default** (`--patch-ncc`, `--no-patch-ncc` for the
+  previous pipeline; `align_volumes_constrained(patch=True)`). Results swapped: joint_final_* = patch NCC,
+  previous final moved to joint_prepatch_*; learned check re-run (adopt-patch.yml, run 50114180571): real 14/14
+  agree on all three reconstructions (max 2.45 vox), synthetic 24/24 (max 1.89), nulls 0/28 (min 106 vox), no label
+  changes. Final: IsoNet 9/4/1 (raw 11/1/2, deconv 10/3/1); reliable cross-rec 0.4–1.8 nm (median 1.0);
+  benchmark 23/24, reliable max 2.33 nm, labels 22/1/1, nulls 28/28 (NCC ≤ 0.12). 26 tests.
+  Harder benchmark with patch NCC (results/hard_bench_final, run 50114180571, --no-learned-check): 21/1/2,
+  reliable median 1.7 nm but max 5.8 nm (c35_03 5.8, c35_06 4.1 nm: 19/21 reliable within 4 nm; before patch NCC
+  19/19 within 3.0 nm). Three cases improved (21 → 6.3, 13.5 → 5.8, 21 → 4.1 nm), c25_06 lost (1.4 → 549 nm) and
+  c45_06 worse (29 → 65 nm), both labelled unreliable. Kept by user decision (17 Dec) and documented as a limit:
+  under ~3-voxel warps "reliable" can be off by up to ~1.5 voxels.
+
+## Patch-agreement check (patch-check.yml, not part of the pipeline)
+- patch_check.py: at the fitted pose, best local 3D shift (±3 medium voxels, sub-voxel) of each of the 4×4 patches;
+  disagreement = weighted RMS of the shifts about their weighted mean. Can only demote reliable → uncertain.
+- Smoke test before the run (IsoNet): ts_003 disagreement 5.9 nm (z 5.4) although it reproduces to 0.4 nm across
+  reconstructions; ts_010 9.1 nm. Per-patch depth is noise-limited. So three rule variants were fixed before the run:
+  V1 total ≤ 4 nm; V2 in-plane only ≤ 4 nm; V3 total ≤ 95th percentile of the standard benchmark's reliable cases
+  within 4 nm. Adoption: no reliable > 4 nm left on the harder benchmark, ≤ 1 correct reliable demoted on the
+  standard benchmark, no IsoNet reliable demoted (all 9 agree across reconstructions to ≤ 1.8 nm).
 
 ## Compute notes / gotchas
 - GitHub `workflow_dispatch` needs the workflow on the default branch → we trigger by pushing `.github/*.trigger` files.

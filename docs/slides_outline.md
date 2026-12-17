@@ -29,7 +29,7 @@ Each slide has a headline (the claim), the content, and the figure to use.
 - The pipeline, as boxes and arrows:
   1. Make the high-mag tomogram the same voxel size as the medium one.
   2. Exhaustive FFT search over angle and position (masked NCC).
-  3. Depth sweep, then a 7-parameter 3D refinement (Powell) on z(NCC) + z(NGF).
+  3. Depth sweep, then a 7-parameter 3D refinement (Powell) on z(patch NCC) + z(NGF).
   4. Repeat the refinement from perturbed starting points to measure stability.
 - Why FFT: it scores every position at once, so it can't get stuck in a local optimum.
 - Figure: pipeline diagram.
@@ -70,7 +70,7 @@ Each slide has a headline (the claim), the content, and the figure to use.
 
 - **Adding a gradient-direction term to the 3D objective halves the disagreement between reconstructions**
 - NGF = mean (∇v·∇t)² / ((|∇v|²+ε²)(|∇t|²+ε²)): 1 where edges are parallel, whatever the contrast.
-- Objective = ½ z(NCC) + ½ z(NGF); each term is z-scored against 16 deliberately wrong poses.
+- Objective = ½ z(patch NCC) + ½ z(NGF), with NCC averaged over a 4 × 4 patch grid weighted by structure; each term is z-scored against 16 deliberately wrong poses.
 - Worst cross-reconstruction shift, median: reliable 3.3 → 1.6 nm, uncertain 37 → 8.9 nm, unreliable 52 → 34 nm. Labels unchanged (8 / 4 / 2).
 - Figure: `docs/figures/poster_ngf_effect.png`.
 
@@ -82,7 +82,7 @@ Each slide has a headline (the claim), the content, and the figure to use.
 
 ## 7. Results: where everything sits
 
-- **9 reliable, 3 uncertain, 2 unreliable, each with a stated reason**
+- **9 reliable, 4 uncertain, 1 unreliable, each with a stated reason**
 - Labels:
   - reliable: NCC ≥ 0.2, a clear winning candidate, repeated refinements agree within 1 voxel, and the learned CNN confirms the position;
   - uncertain: two of the three criteria hold, so the position is clear but its precision is lower;
@@ -91,13 +91,13 @@ Each slide has a headline (the claim), the content, and the figure to use.
 
 ## 8. Accuracy: does the answer depend on the reconstruction?
 
-- **Run the same pipeline on raw, deconvolved and IsoNet reconstructions; reliable placements agree within 0.7–3.8 nm**
-- 3.8 nm is under one 4 nm medium-mag voxel. Uncertain placements disagree by 1.6–27 nm and unreliable ones by 10–59 nm, so the labels track real error.
+- **Run the same pipeline on raw, deconvolved and IsoNet reconstructions; reliable placements agree within 0.4–1.8 nm**
+- 1.8 nm is under half a 4 nm medium-mag voxel. Uncertain placements disagree by 4.1–10.6 nm and the unreliable one by 8.5 nm, so the labels track real error.
 - Figure: panel B.
 
 ## 8b. Ground truth: a benchmark with known answers
 
-- **When we know the answer, "reliable" is always right: 22 of 22 within 2.4 nm**
+- **When we know the answer, "reliable" is always right: 22 of 22 within 2.33 nm**
 - 24 synthetic high-mag tomograms cut from the deconvolved medium tomogram at known poses, with fine detail, a missing wedge and noise set so the true-pose NCC is 0.45 / 0.35 / 0.25. Aligned against the IsoNet tomogram.
 - 23 / 24 within one voxel; the one miss is labelled unreliable.
 - Null test: 28 tomograms that cannot match (mirrored / rotated) are all labelled unreliable; the largest margin is 1.4 z, against a 4 z threshold.
@@ -111,23 +111,24 @@ Each slide has a headline (the claim), the content, and the figure to use.
   - 4×4 transforms in voxel and physical (Å) units (`transforms.json`);
   - each high-mag tomogram resampled into the medium frame, and the medium tomogram into each high frame (MRC);
   - a mosaic volume with a label map.
-- Figure: `results/low_frame/mosaic_preview.png` (medium and 12 high-mag tomograms in the low-mag frame).
+- Figure: `results/low_frame/mosaic_preview.png` (medium and 14 high-mag tomograms in the low-mag frame).
 
 ## 10. Limits and next steps
 
 - **What we can't claim yet**
-- ts_006 and ts_008 have candidate positions that the reconstructions agree on, and they fit the layout, but their 3D match is weak (NCC 0.12 and 0.25).
+- ts_008 has a candidate position only (3D NCC 0.16, margin 2.8 z); ts_006 is placed but uncertain because its 3D match is weak (NCC 0.11).
 - No fiducials. True error comes from a synthetic benchmark (easier than real data) plus self-consistency across reconstructions.
 - Learned channel: finds all 12 held-out positions, but its margins are weaker and it adds nothing to the fusion. It picks the same 006 and 008 candidates, but only by about 1 z.
 - Next steps:
   - fiducial or manual spot-checks on a few tomograms;
-  - resolve the two-depth ambiguity of ts_005 / ts_010 (e.g. use the medium tomogram's own depth profile);
+  - sharpen the depth of the four uncertain tomograms (one broad depth peak each, 90% interval 12–16 nm);
   - non-rigid refinement;
   - running on more datasets so the learned channel has more training data.
 
 ## Backup slides
 
 - Tested, not adopted: wedge-aware scoring and a multistart optimiser. They promote ts_005 / ts_010 to reliable, but the reconstructions then disagree by 55–90 nm: the depth flips between two solutions ~15 voxels apart. The uncertain label is the honest answer.
+- Second round, aimed at depth: multi-slab 2.5D search, a physics transfer model, 3D MIND, a specimen mask and patch-robust NCC. Only patch NCC passed every rule (worst reliable cross-reconstruction 3.8 → 1.8 nm) and is now the default. A joint fit over all three reconstructions stabilises the uncertain ones (11 / 2 / 1) but removes the independent cross-check, so it is not used.
 
 - The organiser's SSIM metric is unreliable for high↔medium (values are low even for correct placements), which is why we report our own measures.
 - Compute: everything runs on CPU through GitHub Actions and Kaggle; GPU was used only for the learned channel (63 minutes).
