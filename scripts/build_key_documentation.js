@@ -288,7 +288,7 @@ add(...stepRow(10, "Export and chain to the low-mag tomogram", FIG + "seam.png",
 
 // ---------------------------------------------------------------- 3. architecture
 add(panelNB("3. Overall architecture", "2D answers WHERE on the floor plan; 3D answers WHICH floor and the exact fit. Numbers match the steps in Section 2."));
-add(...fig(K + "architecture.png", 2720, 1190, "The pipeline. Orange: 2D search on top-down images (FFT). Blue: geometry shared by all 14 tomograms. Grey: 3D depth scan, refinement and checks. Green: the label. Every output is made from the one 3D transform.", 9.5));
+add(...fig(K + "architecture.png", 2720, 1462, "The pipeline. Orange: 2D search on top-down images (FFT). Blue: geometry shared by all 14 tomograms. Grey: 3D depth scan, refinement and checks. Green: the label. Purple: the learned (ML) check, which must confirm every reliable placement. Every output is made from the one 3D transform.", 9.5));
 
 // ---------------------------------------------------------------- 4. methods
 add(panel("4. Methods and equations", "Each method in one line: what it computes and why it is there. 2D methods decide where; 3D methods decide exactly how and check it."));

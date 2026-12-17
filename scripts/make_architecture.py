@@ -20,6 +20,7 @@ ORANGE, ORANGE_BG = "#f47230", "#fff1e8"
 BLUE, BLUE_BG = "#257de0", "#e8f1fc"
 GREY, GREY_BG = "#6b7785", "#f1f3f5"
 GREEN, GREEN_BG = "#0aac23", "#e6f6e9"
+PURPLE, PURPLE_BG = "#7b3fbf", "#f3ecfb"
 
 
 def box(ax, x, y, w, h, title, lines=(), ec=GREY, fc="white", num=None, fs=9.5):
@@ -54,9 +55,9 @@ def lane(ax, x, y, w, h, fc, ec, title, sub):
 
 
 def main():
-    fig = plt.figure(figsize=(16, 7.0), dpi=170)
+    fig = plt.figure(figsize=(16, 8.6), dpi=170)
     ax = fig.add_axes([0, 0, 1, 1])
-    ax.set_xlim(0, 160); ax.set_ylim(0, 70); ax.axis("off")
+    ax.set_xlim(0, 160); ax.set_ylim(-16, 70); ax.axis("off")
 
     # ---------------- inputs
     ax.text(1.5, 66.5, "INPUT", fontsize=10, weight="bold", color=INK2)
@@ -131,6 +132,26 @@ def main():
     arrow(ax, (118, 41.5), (118, 37.5))
     arrow(ax, (108.5, 23.5), (108.5, 19.5))
     arrow(ax, (117, 13), (119, 13))
+
+    # ---------------- ML check (learned, never trained on high-mag data)
+    ax.add_patch(FancyBboxPatch((21, -14), 115, 14, boxstyle="round,pad=0,rounding_size=1.2", ec=PURPLE, fc=PURPLE_BG, lw=1.6))
+    ax.text(22.6, -2.9, "ML", fontsize=9.5, weight="bold", color=PURPLE, va="center")
+    ax.text(27.5, -2.9, "Learned check · Siamese CNN (trained only on medium-mag data, never on a high-mag tomogram)",
+            fontsize=9.5, weight="bold", color=INK, va="center")
+    for i, t in enumerate(["looks at the same two top-down images on its own and picks its best spot",
+                           "→ must land within 16 nm of the placed box, else reliable becomes uncertain (never moves a placement)",
+                           "agrees on 14/14 real and 24/24 synthetic; on 0/28 tomograms that cannot match"]):
+        ax.text(22.6, -5.9 - 2.55 * i, t, fontsize=7.8, color=INK2, va="center")
+    # icon: two encoders -> one correlation map
+    for k, yy in enumerate((-6.5, -11.0)):
+        ax.add_patch(Polygon([(108, yy), (113, yy + 0.9), (113, yy + 2.6), (108, yy + 3.5)], fc="#dccbf2", ec=PURPLE, lw=0.9))
+        arrow(ax, (113.4, yy + 1.75), (118.4, -6.0 if k == 0 else -8.2), c=PURPLE, lw=1.0)
+    ax.add_patch(Rectangle((118.8, -9.6), 5.0, 5.0, fc="white", ec=PURPLE, lw=0.9))
+    ax.plot([121.0], [-7.4], marker="o", ms=5, color=PURPLE)
+    ax.text(121.3, -12.3, "its own best spot", fontsize=7.0, color=INK2, ha="center")
+    ax.text(110.5, -12.6, "two encoders", fontsize=7.0, color=INK2, ha="center")
+    arrow(ax, (31, 10), (31, 0), c=PURPLE)
+    arrow(ax, (130, 0), (130, 6.5), c=PURPLE)
 
     # ---------------- outputs
     ax.text(141, 66.5, "OUTPUT", fontsize=10, weight="bold", color=INK2)

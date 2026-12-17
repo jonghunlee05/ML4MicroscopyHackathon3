@@ -332,8 +332,8 @@ The joint fit takes about 3–5 minutes per tomogram on a GitHub Actions CPU run
 reconstructions), `low-medium.yml`, `benchmark.yml` (benchmark, null test, low-frame export) and
 `joint-fit-v2.yml` (wedge / multistart comparison), `depth-scan.yml` and `joint-fit-v3.yml` (depth diagnosis and the outside penalty), `improvements.yml` (partial penalty, depth profile, affine polish, harder benchmark, learned channel v2), `learned-fusion.yml` (learned channel in the fused 2D score, low-frame chain), `learned-check.yml` (learned reliability check) and `clean-copy.yml` (fresh install, tests, README joint fit vs committed results).
 
-Tests: `pytest tests/` (about 2 min; checked on a fresh clone with Python 3.13 by `.github/workflows/clean-copy.yml`: 15/15 pass, and the README joint fit on ts_003 and ts_012 matches the committed placements to within 0.01 nm with the same labels). They cover recovery of known transforms on synthetic data, the joint fit, the export
-line-up, the occupied-area exclusion, MIND, NGF, the wedge mask, the multistart, the outside-penalty and partial-penalty options and the learned check (18 tests). The clean-copy check predates the partial penalty.
+Tests: `pytest tests/` (about 2 min; checked on a fresh clone with Python 3.13 by `.github/workflows/clean-copy.yml`, README install with torch: 18/18 pass, and the README joint fit on ts_003 and ts_012 matches the committed final placements to within 0.01 nm with the same labels). They cover recovery of known transforms on synthetic data, the joint fit, the export
+line-up, the occupied-area exclusion, MIND, NGF, the wedge mask, the multistart, the outside-penalty and partial-penalty options and the learned check (18 tests).
 
 ## Code
 

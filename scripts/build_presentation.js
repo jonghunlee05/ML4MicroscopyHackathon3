@@ -89,8 +89,8 @@ async function icon(name, color) {
   pres.addSection({ title: "Method" });
   s = pres.addSlide({ masterName: "Content", sectionTitle: "Method" });
   s.addText("2D finds where on the floor plan; 3D finds the floor", { placeholder: "title" });
-  s.addImage({ path: FIG + "kd/architecture.png", x: 0.5, y: 1.1, w: 9.0, h: 9.0 * 1190 / 2720, objectName: "Architecture" });
-  caption(s, "Flatten both tomograms → FFT search for x, y, angle → slide the box in depth → Powell refines 7 numbers → check and label.", 5.05, { fontSize: 12, align: "center", h: 0.35 });
+  s.addImage({ path: FIG + "kd/architecture.png", x: 1.4, y: 1.08, w: 7.2, h: 7.2 * 1462 / 2720, objectName: "Architecture" });
+  caption(s, "Flatten both tomograms → FFT search for x, y, angle → slide the box in depth → Powell refines 7 numbers → check and label; the ML model (purple) must confirm every reliable one.", 5.05, { fontSize: 12, align: "center", h: 0.35 });
   s.addNotes("Analogy: the medium tomogram is a building, each high-mag tomogram one small room. 2D flattens both into top-down pictures and finds where on the floor plan the room is; no floor is chosen there. 3D then holds that spot, slides the box up and down to find the depth, and fine-tunes. The 2D step uses FFT-based masked normalised cross-correlation, so every position is scored at once and nothing depends on a starting guess. 3D refinement is a 7-parameter Powell optimisation (in-plane angle, two tilts, 3D shift, scale) of z(NCC) + z(NGF). Every result is restarted from perturbed starts to measure stability.");
 
   // 4 search
@@ -293,7 +293,7 @@ async function icon(name, color) {
   await iconRow(s, "MdCloudDownload", "Streaming data", "Zenodo archives read on the fly and stopped early: 7.3 GB of 72 GB.", 0.5, 1.3, 8.3);
   await iconRow(s, "MdMemory", "CPU for everything but the CNN", "GitHub Actions and Kaggle; joint fit ~3–5 min per tomogram. CNN: 63 GPU minutes.", 0.5, 2.2, 8.3);
   await iconRow(s, "MdCode", "One command per step", "Free fit, joint fit, export, medium → low; 18 unit tests (see README).", 0.5, 3.1, 8.3);
-  await iconRow(s, "MdVerified", "Clean-copy check passed", "Fresh clone on GitHub, README install: 15/15 tests pass; ts_003 and ts_012 reproduced to within 0.01 nm, same labels (before the overhang term).", 0.5, 4.0, 8.3);
+  await iconRow(s, "MdVerified", "Clean-copy check passed", "Fresh clone on GitHub, README install: 18/18 tests pass; ts_003 and ts_012 reproduced to within 0.01 nm, same labels and CNN check (final pipeline).", 0.5, 4.0, 8.3);
 
   await pres.writeFile({ fileName: OUT });
   await applyTheme(OUT, THEME);

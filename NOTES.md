@@ -259,6 +259,8 @@ fused 17.7. Every channel finds the reference position for all 12. Slab alone he
   `--learned-check-model`, `--no-learned-check`; skipped with a warning without torch) and writes
   `learned_check`, `learned_agree`, `learned_dist_vox`. The committed joint_final_* results were given the check
   fields from results/learned_check (labels unchanged, so no re-run). 18 tests.
+- Clean-copy check re-run on the final pipeline (run 50064076184; README install with torch): 18/18 tests,
+  ts_003 / ts_012 within 0.007 / 0.011 nm of the committed final results, same labels, learned check 1.73 / 0.97 vox.
 
 ## Compute notes / gotchas
 - GitHub `workflow_dispatch` needs the workflow on the default branch → we trigger by pushing `.github/*.trigger` files.
