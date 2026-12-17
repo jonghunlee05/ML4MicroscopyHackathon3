@@ -80,10 +80,14 @@ jobs:
           fail-on-cache-miss: true
       - name: Make this shard's standard and harder benchmark tomograms (same seeds as before)
         run: |
-          COMMON="--source data_md/medium_deconv/*.mrc --target data/medium_isonet/*.mrc --high-real data/high_isonet/*.mrc --free-results results/v5_free_isonet/results.json --shard ${{ matrix.shard }} --nshards 4"
-          python -W ignore -u scripts/make_benchmark.py $COMMON --out bench
-          python -W ignore -u scripts/make_benchmark.py $COMMON --out hard \
-            --distort 3 --dose 1.5 --z-range 0 12 --seed 2 --prefix hard --no-null
+          for kind in bench hard; do
+            extra=""
+            [ "$kind" = hard ] && extra="--distort 3 --dose 1.5 --z-range 0 12 --seed 2 --prefix hard --no-null"
+            python -W ignore -u scripts/make_benchmark.py --source data_md/medium_deconv/*.mrc \
+              --target data/medium_isonet/*.mrc --high-real "data/high_isonet/*.mrc" \
+              --free-results results/v5_free_isonet/results.json --out "$kind" \
+              --shard ${{ matrix.shard }} --nshards 4 $extra
+          done
       - name: Patch check
         run: |
           python -W ignore -u scripts/patch_check.py --low data/medium_isonet/*.mrc \
