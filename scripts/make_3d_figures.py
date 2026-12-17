@@ -4,7 +4,7 @@
   orthoslices.png   top / front / side cuts through one high-mag tomogram and the medium tomogram
                     resampled onto the same grid
 
-Usage: python scripts/make_3d_figures.py [--results results/joint_mind_ngf_isonet]
+Usage: python scripts/make_3d_figures.py [--results results/joint_final_isonet]
        [--high-dir ../data/isonet/data/high_isonet] [--tomo ts_003]
 """
 from __future__ import annotations
@@ -174,7 +174,7 @@ def orthoslices(results, high_dir, tomo, out):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--results", default="results/joint_mind_ngf_isonet")
+    ap.add_argument("--results", default="results/joint_final_isonet")
     ap.add_argument("--high-dir", default="../data/isonet/data/high_isonet")
     ap.add_argument("--tomo", default="ts_003")
     a = ap.parse_args()

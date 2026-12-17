@@ -5,7 +5,7 @@
   depth_sweep.{mp4,gif}   a sweep down through the depth of one placement: the medium tomogram with the
                           high-mag tomogram pasted in by the fitted 3D transform, slice by slice
 
-Usage: python scripts/make_3d_animation.py [--results results/joint_mind_ngf_isonet]
+Usage: python scripts/make_3d_animation.py [--results results/joint_final_isonet]
        [--medium ../data/isonet/data/medium_isonet/<file>.mrc] [--high-dir ../data/isonet/data/high_isonet]
        [--tomo ts_003]
 """
@@ -176,7 +176,7 @@ def depth_sweep(rows, results, medium, high_dir, tomo, fps=12, s=2.6, pad=70):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--results", default="results/joint_mind_ngf_isonet")
+    ap.add_argument("--results", default="results/joint_final_isonet")
     ap.add_argument("--medium", default=MEDIUM)
     ap.add_argument("--high-dir", default="../data/isonet/data/high_isonet")
     ap.add_argument("--tomo", default="ts_003")

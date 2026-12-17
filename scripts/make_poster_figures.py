@@ -75,7 +75,7 @@ def workflow():
         ("8  Report", ["make_final_figure.py", "summary figure, overlays", "README, write-up, slides"], "#f2f4f6"),
         ("7  Export", ["export_aligned.py", "matrices (voxel, Å), MRC volumes", "mosaic + label volume, 2.2 GB"], "#f2f4f6"),
         ("6  Medium → low", ["run_alignment.py (free)", "NCC 0.54, spread 0.3 nm", "M(h→l) = M(m→l) · M(h→m)"], "#f2f4f6"),
-        ("5  Check & label", ["re-run on raw + deconvolved", "NCC · margin · stability", "8 reliable / 4 uncertain / 2 unreliable"], "#e2f5e5"),
+        ("5  Check & label", ["re-run on raw + deconvolved", "NCC · margin · stability", "9 reliable / 3 uncertain / 2 unreliable"], "#e2f5e5"),
     ]
     xs = [0.3 + i * (W + 0.45) for i in range(4)]
     for (t, ln, fc), x in zip(row1, xs):
@@ -423,7 +423,7 @@ def crossrec(fused, raw, dec):
     ax.set_title("Same pipeline on independently processed reconstructions: how far does each placement move?", loc="left", fontsize=12)
     ax.legend(frameon=False, loc="upper left", fontsize=10.5)
     ax.grid(axis="y", color=GRID)
-    fig.text(0.01, -0.05, "reliable 0.7–3.8 nm (all ≤ 1 voxel)  ·  uncertain 1.6–27 nm  ·  unreliable 9.6–59 nm"
+    fig.text(0.01, -0.05, "reliable 0.7–3.8 nm (all ≤ 1 voxel)  ·  uncertain 7.3–45 nm  ·  unreliable 7.7–8.0 nm"
              "   (precision, not ground truth)", fontsize=12.5, va="top")
     save(fig, "poster_crossrec.png")
 
@@ -589,10 +589,10 @@ def main():
     OUT.mkdir(parents=True, exist_ok=True)
     from hackathon_alignment.utils import get_mrc_stack
 
-    fused = load("results/joint_mind_ngf_isonet")
-    raw, dec = load("results/joint_mind_ngf_raw"), load("results/joint_mind_ngf_deconv")
+    fused = load("results/joint_final_isonet")
+    raw, dec = load("results/joint_final_raw"), load("results/joint_final_deconv")
     free = load("results/v5_free_isonet")
-    shared = json.loads(Path("results/joint_mind_ngf_isonet/shared_parameters.json").read_text())
+    shared = json.loads(Path("results/joint_final_isonet/shared_parameters.json").read_text())
     med = np.asarray(get_mrc_stack(a.medium), np.float32)
     high = np.asarray(get_mrc_stack(str(next(Path(a.high_dir).glob("*ts_003_*.mrc")))), np.float32)
 

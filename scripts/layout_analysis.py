@@ -4,7 +4,7 @@ Montage-style acquisitions put tomograms on a near-regular grid. If the reliable
 the grid predicts where the others should be. Fits a 2D lattice (origin + two basis vectors)
 to the reliable centres, then reports each tomogram's distance to the nearest unused node.
 
-    python scripts/layout_analysis.py --joint results/joint_mind_ngf_isonet/results.json --out results/improvements/layout
+    python scripts/layout_analysis.py --joint results/joint_final_isonet/results.json --out results/improvements/layout
 """
 
 from __future__ import annotations

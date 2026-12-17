@@ -1,7 +1,7 @@
 """Merge the part*/ folders of a parallel run_joint_fit.py run into one results folder.
 
 Example:
-    python scripts/merge_joint_parts.py results/joint_mind_ngf_isonet
+    python scripts/merge_joint_parts.py results/joint_final_isonet
 """
 
 from __future__ import annotations

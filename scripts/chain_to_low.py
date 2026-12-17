@@ -16,7 +16,7 @@ Writes into <out>:
   mosaic_preview.png, transforms_low_frame.json
 
     python scripts/chain_to_low.py --low low.mrc --medium medium.mrc --high "data/high_isonet/*.mrc" \
-        --m2l results/free_medium_to_low/results.json --h2m results/joint_mind_ngf_isonet/results.json \
+        --m2l results/free_medium_to_low/results.json --h2m results/joint_final_isonet/results.json \
         --out results/low_frame
 """
 

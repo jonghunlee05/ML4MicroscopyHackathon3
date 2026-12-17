@@ -40,7 +40,7 @@ def main() -> None:
     p = argparse.ArgumentParser()
     p.add_argument("--medium", required=True)
     p.add_argument("--high-dir", required=True)
-    p.add_argument("--fused", default="results/joint_mind_ngf_isonet")
+    p.add_argument("--fused", default="results/joint_final_isonet")
     p.add_argument("--tomo", default="003")
     p.add_argument("--out", default="docs/figures")
     a = p.parse_args()

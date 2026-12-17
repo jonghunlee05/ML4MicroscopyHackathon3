@@ -82,7 +82,7 @@ Each slide has a headline (the claim), the content, and the figure to use.
 
 ## 7. Results: where everything sits
 
-- **8 reliable, 4 uncertain, 2 unreliable, each with a stated reason**
+- **9 reliable, 3 uncertain, 2 unreliable, each with a stated reason**
 - Labels:
   - reliable: NCC ≥ 0.2, a clear winning candidate, and repeated refinements agree within 1 voxel;
   - uncertain: two of the three criteria hold, so the position is clear but its precision is lower;

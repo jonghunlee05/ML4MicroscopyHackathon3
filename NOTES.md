@@ -204,8 +204,36 @@ fused 17.7. Every channel finds the reference position for all 12. Slab alone he
 - **Not adopted.** The uncertainty of 005/010 is a real depth ambiguity; the options only made the
   restart test agree with itself. Kept as opt-in flags.
 
+## Overnight improvements (GitHub Actions `improvements.yml`, run 49942416591) → results/improvements/
+- Adoption rule fixed before the runs: reliable cross-reconstruction max ≤ 4 nm; ≥ 23/24 synthetic within 4 nm;
+  synthetic reliable max error no worse than before (2.44 nm); 28/28 null unreliable.
+- Partial outside penalty (`--outside-weight λ`): NCC × √(E_in/(E_in + λE_out)), NGF × f/(f + λ(1 − f)).
+  λ = 0.5 passed every check: 9/3/2 (ts_001 → reliable: stability 11 → 1.1 nm, cross-rec 6.1 → 1.2 nm),
+  reliable cross-rec max 3.78 nm, synthetic 23/24, reliable max 2.37 nm, null 28/28. Costs: ~2× slower; ts_005 and
+  ts_010 cross-rec 1.6 → 10.4 and 27 → 45 nm (still uncertain); ts_007 / ts_015 stability 0.6 / 1.6 → 3.7 / 3.4 nm.
+  λ = 0.25 failed (reliable cross-rec max 10.4 nm).
+- **Adopted λ = 0.5 as the default** (library and CLI). Final results → `results/joint_final_{isonet,raw,deconv}/`
+  (+ `aligned/`, re-exported); low-frame chain redone (run 50030341092).
+- Depth-profile term (per-slice std profile correlation, z-scored on depth-shifted poses): 7/5/2, synthetic 22/24,
+  reliable max 4.95 nm. Affine polish (±2% stretch/shear): 5/8/1, reliable cross-rec median 4.1 nm. Both removed.
+- Harder benchmark (distortion 3 px, dose 1.5, z 0–12, seed 2, previous pipeline): 19 reliable, all ≤ 3.0 nm
+  (median 1.3); 5 uncertain, 4 of them 13–29 nm off. No wrong placement labelled reliable.
+- Learned channel v2, trained on medium-vs-medium pairs only (isonet medium vs deconvolved medium + 3 degraded
+  copies, 3000 steps, 3.8 h CPU): all 12 placed found; mean margin 23.2 z alone, 26.7 z fused with intensity +
+  membrane (vs 17.8). Top peak for 006 and 008 = their current candidate positions. Not yet in the fused score.
+- Depth posterior from the depth scans: T calibrated so the IsoNet 90% interval covers 16/16 raw/deconv depths of
+  the reliable ones (T = 1 overlap-only, T = 4 full overhang). 001 sharp (0.98 within 8 nm); 005, 010 bimodal.
+- Layout: the reliable centres fit a lattice only loosely (RMS 113 nm); inconclusive for 006 / 008.
+
+## Learned channel in the fused 2D score (GitHub Actions `learned-fusion.yml`, run 50030341092)
+- `--channels intensity membrane mind learned --learned-model m.pt`. Real data: the v2 model. Benchmark: two
+  half-image models (templates from x < 401 or x ≥ 721), each synthetic case scored by the model that never saw
+  its region (the synthetic tomograms are cut from the same medium tomogram); null tomograms: the v2 model.
+- Same adoption rule, against the final pipeline (synthetic reliable max ≤ 2.37 nm + 0.05).
+
 ## Compute notes / gotchas
 - GitHub `workflow_dispatch` needs the workflow on the default branch → we trigger by pushing `.github/*.trigger` files.
 - Zenodo data is cached between runs with `actions/cache` (`zenodo-isonet-v1`).
+- In CSVs, pandas reads the label "null" as missing: use `keep_default_na=False` for benchmark_summary.csv.
 - Kaggle: notebook outputs mounted as input are readable only if the folders are flat (gcsfuse depth issue).
 - Large pushes over HTTPS need `git config http.postBuffer 157286400`.

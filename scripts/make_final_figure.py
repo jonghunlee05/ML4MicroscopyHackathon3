@@ -7,8 +7,8 @@ C  all three magnifications: medium-mag footprint in the low-mag tomogram, high-
 
 Example:
     python scripts/make_final_figure.py --medium medium.mrc \
-        --fused results/joint_mind_ngf_isonet --raw results/joint_mind_ngf_raw \
-        --deconv results/joint_mind_ngf_deconv --low-medium results/free_medium_to_low \
+        --fused results/joint_final_isonet --raw results/joint_final_raw \
+        --deconv results/joint_final_deconv --low-medium results/free_medium_to_low \
         --out results/final_summary_figure.png
 """
 

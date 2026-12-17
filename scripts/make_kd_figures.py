@@ -102,7 +102,7 @@ def io_overview():
     med, _, high = panels(F / "zoom.png")
     seam = panels(F / "seam.png")[-1]
     foot = Image.open(F / "footprints.png").convert("RGB")
-    r = json.loads(Path("results/joint_mind_ngf_isonet/results.json").read_text())
+    r = json.loads(Path("results/joint_final_isonet/results.json").read_text())
     M = np.array(next(v for k, v in r.items() if "ts_003" in k)["matrix"])
 
     FW, FH = 17.0, 6.6
