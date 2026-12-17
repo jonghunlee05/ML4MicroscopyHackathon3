@@ -325,7 +325,7 @@ fused 17.7. Every channel finds the reference position for all 12. Slab alone he
   cross-rec 0.1–0.4 nm); standard benchmark fine. Bar vs true error correlation ≈ −0.2 (standard and hard).
   Curvature = repeatability, not bias. Report: results/uncertainty/report.md.
 
-## 3D membrane-surface term (approach 2, CPU only; membrane3d.yml) — under test
+## 3D membrane-surface term (approach 2, CPU only; membrane3d.yml) — tested, NOT adopted
 - depth_ideas.membrane3d: Hessian sheetness (dark sheet: l1 - max(|l2|,|l3|), sigma 1 and 1.5, scale-normalised),
   top 8% → mask → blur 1 voxel → standardised; scored as NCC in the 3D objective's MIND slot,
   `--membrane3d-weight 0.33` (same weight as the 3D MIND test). No deep-learning segmenter (would need a GPU).
@@ -333,6 +333,16 @@ fused 17.7. Every channel finds the reference position for all 12. Slab alone he
   three final reconstructions (corners 46–49 nm from them). Either a correction or a confident wrong depth.
 - Rules fixed before the run: reliable cross-rec max ≤ 4 nm; ≥ 23/24 standard synthetic within 4 nm; standard
   reliable max ≤ 2.33 nm; 28/28 null unreliable; harder benchmark: no reliable placement > 4 nm off.
+- Result (run 50128123401): **fails rules 1 and 5; dropped.**
+  - Real data: IsoNet labels 8/5/1 (final 9/4/1); 007 and 015 drop to uncertain; ts_005 becomes reliable in all
+    three reconstructions but they disagree by 8.3 nm (rule 1 fails); ts_009 cross-rec 1.4 → 3.5 nm; ts_010 still
+    uncertain (49 nm between reconstructions; the local 9.6-depth smoke result did not recur on the runner).
+    Helped 006 (4.1 → 1.7 nm) and 008 (8.5 → 4.3 nm) cross-rec, both still not reliable.
+  - Harder benchmark: labels 22/1/1 (final 21/1/2); reliable max 4.5 nm (final 5.8); c45_06 65 → 2.2 nm;
+    still two reliable > 4 nm (c35_02 4.5, c35_06 4.2) → rule 5 fails.
+  - Standard benchmark (shards 1–2): all synthetic reliable within 1.2 nm, all nulls unreliable.
+  - Conclusion: membranes help on the synthetic warps but on real data make one more confident-but-inconsistent
+    label (005). Same pattern as the patch-agreement and error-bar checks.
 
 ## Compute notes / gotchas
 - GitHub `workflow_dispatch` needs the workflow on the default branch → we trigger by pushing `.github/*.trigger` files.
