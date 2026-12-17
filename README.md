@@ -9,8 +9,19 @@ Every placement gets a reliability label and an accuracy estimate.
 
 ## Results at a glance
 
-**High → medium (priority task).** 12 of 14 tomograms are placed: 9 *reliable* and 3 *uncertain*. The other 2
-are *unreliable*: they are reported as candidate positions only.
+> **Final result (high → medium, IsoNet reconstruction): 9 reliable, 3 uncertain, 2 unreliable.**
+> 12 of 14 tomograms are placed; the 2 *unreliable* ones are reported as candidate positions only.
+>
+> Other counts in this README are not the result: the re-runs on the raw and deconvolved reconstructions
+> (11 / 2 / 1 and 9 / 4 / 1) are the consistency check; the variants that reach 10 *reliable* were tested and
+> rejected because a "reliable" placement then moved 10–89 nm between reconstructions (table below); and
+> 8 / 4 / 2 is the earlier pipeline, before the overhang term.
+
+| reconstruction | reliable | uncertain | unreliable | role |
+|---|---|---|---|---|
+| **IsoNet** | **9** | **3** | **2** | **the reported result** |
+| raw | 11 | 2 | 1 | consistency check |
+| deconvolved | 9 | 4 | 1 | consistency check |
 
 - All tomograms share one rotation and scale relative to the medium-mag tomogram: 1.07° ± 0.17° and ×1.035 ± 0.003.
 - The reliable placements agree within **0.7–3.8 nm** (all under one 4 nm medium-mag voxel) when the whole
@@ -94,15 +105,15 @@ mapping a high-mag voxel to a low-mag voxel. `transforms.json` gives it in voxel
 
    | group | before (NCC only) | after (NCC + NGF) |
    |---|---|---|
-   | reliable (8) | 3.3 nm (max 6.9) | **1.6 nm (max 3.8)** |
-   | uncertain (4) | 37 nm (max 61) | **8.9 nm (max 27)** |
+   | reliable (8 at that stage) | 3.3 nm (max 6.9) | **1.6 nm (max 3.8)** |
+   | uncertain (4 at that stage) | 37 nm (max 61) | **8.9 nm (max 27)** |
    | unreliable (2) | 52 nm | 34 nm |
 
-   At that stage the labels on IsoNet stayed at 8 / 4 / 2. The earlier NCC-only results are kept in `results/joint_fused_*`.
+   At that stage the labels on IsoNet stayed at 8 / 4 / 2 (the overhang term later made ts_001 reliable: 9 / 3 / 2). The earlier NCC-only results are kept in `results/joint_fused_*`.
 
    We also tested a learned evidence channel: a small Siamese CNN trained on our own reliable placements
    (`scripts/learned_channel.py`, 63 min on a Kaggle GPU). It was tested only on tomograms it never trained
-   on: leave-one-out for the 8 reliable ones, and the 4 uncertain ones were never used for training.
+   on: leave-one-out for the 8 that were reliable at the time, and the 4 then uncertain were never used for training.
    - It finds the right position for all 12.
    - But its margins are weaker than the classical channels, and adding it to the fusion doesn't help
      (17.5 vs 17.8 in that run), so the final pipeline doesn't use it. Results: `results/learned/`.
@@ -205,7 +216,10 @@ before, and all 28 null tomograms *unreliable*. Only the partial outside penalty
 - *Depth profile* added a term comparing how much structure each slice holds, top to bottom.
 - *Affine polish* let the last refinement also fit two stretches and three shears (±2%).
 
-| variant | labels (rel/unc/unrel) | worst cross-reconstruction, reliable | synthetic within 4 nm | min / tomogram |
+Only the bold row is the pipeline; every other row was tested and rejected, even where it labels more
+tomograms *reliable*.
+
+| variant | IsoNet labels (rel/unc/unrel) | worst cross-reconstruction, reliable | synthetic within 4 nm | min / tomogram |
 |---|---|---|---|---|
 | previous (MIND + NGF) | 8 / 4 / 2 | 3.8 nm | 23 / 24 | 3.7 |
 | + wedge | 9 / 3 / 2 | 92 nm | 23 / 24 | 6.3 |
