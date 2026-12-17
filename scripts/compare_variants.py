@@ -22,15 +22,16 @@ from hackathon_alignment.align import corner_distance
 HIGH_SHAPE = (68, 552, 552)
 NM = 4.0  # medium-mag voxel
 VARIANTS = {  # name: (folder pattern with {set}, benchmark folder(s))
-    "current (MIND + NGF)": ("results/joint_mind_ngf_{set}", "results/benchmark/shard*"),
+    "previous (MIND + NGF)": ("results/joint_mind_ngf_{set}", "results/benchmark/shard*"),
     "+ wedge": ("results/v2_wedge_{set}", "results/v2_wedge_bench"),
     "+ multistart": ("results/v2_multistart_{set}", "results/v2_multistart_bench"),
     "+ wedge + multistart": ("results/v2_wedge_multistart_{set}", "results/v2_wedge_multistart_bench"),
     "+ outside penalty": ("results/v3_outside_{set}", "results/v3_outside_bench/shard*"),
     "+ depth profile 0.5": ("results/improvements/profile_{set}", "results/improvements/profile_bench/shard*"),
     "+ partial outside 0.25": ("results/improvements/partial25_{set}", "results/improvements/partial25_bench/shard*"),
-    "+ partial outside 0.5": ("results/improvements/partial50_{set}", "results/improvements/partial50_bench/shard*"),
+    "final: + partial outside 0.5": ("results/joint_final_{set}", "results/improvements/partial50_bench/shard*"),
     "+ affine polish 2%": ("results/improvements/affine_{set}", "results/improvements/affine_bench/shard*"),
+    "final + learned channel": ("results/learned_fusion_{set}", "results/learned_fusion_bench/shard*"),
 }
 
 

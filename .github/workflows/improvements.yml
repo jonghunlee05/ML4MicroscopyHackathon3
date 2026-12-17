@@ -1,3 +1,5 @@
+# NOTE: historical record of run 49942416591. The profile and affine variants used flags
+# (--profile-weight, --affine-polish) that were removed after that run; rerun only partial25/50.
 # Overnight improvement runs (all CPU). Variants of the 3D joint fit, each on the IsoNet, raw and
 # deconvolved high-mag tomograms and on the full benchmark (24 synthetic + 28 null, same seed as
 # benchmark.yml):

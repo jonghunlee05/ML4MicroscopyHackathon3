@@ -56,17 +56,26 @@ def synthetic_only(args, data, L, L_raw, angles, out, t_start) -> None:
     from hackathon_alignment.channels import evaluate_map
 
     other = project(get_mrc_stack(args.synthetic_source), tuple(args.slab))
+    if args.train_x_range:
+        lo, hi = args.train_x_range
+        other = other.astype(np.float32).copy()
+        other[:, :lo] = np.nan
+        other[:, hi:] = np.nan
+        print(f"training templates only from x in [{lo}, {hi})", flush=True)
     rng = np.random.default_rng(0)
     pairs = [(L, prep(other))]
     for sig, noise in ((0.7, 0.5), (1.5, 0.3), (0.0, 0.8)):  # blurred / noisier stand-ins for a high-mag projection
         o = gaussian_filter(other, sig) if sig else other
-        o = o + noise * o.std() * gaussian_filter(rng.standard_normal(o.shape), 0.6)
+        o = o + noise * np.nanstd(o) * gaussian_filter(rng.standard_normal(o.shape), 0.6)
         pairs.append((L, prep(o)))
     print(f"training on {len(pairs)} medium-vs-medium pairs, no high-mag data", flush=True)
     model = train(pairs, steps=args.steps, device=args.device)
     import torch
 
     torch.save(model.state_dict(), out / "learned_synthetic.pt")
+    if args.train_only:
+        print(f"saved {out / 'learned_synthetic.pt'} ({time.time() - t_start:.0f} s)")
+        return
     rows, peaks = [], {}
     for tid, d in data.items():
         lmap, radius = learned_score_map(model, L, d["tmpl"], angles, args.device)
@@ -109,6 +118,10 @@ def main() -> None:
     p.add_argument("--device", default="cpu")
     p.add_argument("--folds", type=int, default=0, help="only the first N leave-one-out folds (0 = all)")
     p.add_argument("--no-final", action="store_true")
+    p.add_argument("--train-x-range", type=int, nargs=2, default=None,
+                   help="with --synthetic-source: take training templates only with x in [lo, hi) (medium px), "
+                        "so a benchmark case outside that range was never seen in training")
+    p.add_argument("--train-only", action="store_true", help="with --synthetic-source: save the model and stop")
     p.add_argument("--synthetic-source", default=None,
                    help="train only on medium-vs-medium pairs from this other medium reconstruction (no high-mag data)")
     args = p.parse_args()

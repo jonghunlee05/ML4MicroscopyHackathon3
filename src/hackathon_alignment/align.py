@@ -302,29 +302,6 @@ def _pad_terms(s: float, g: float, tmpl: NDArray, m: NDArray, lam: float = 1.0) 
     return s2, g2
 
 
-def depth_profile_corr(v: NDArray, tmpl: NDArray, m: NDArray, min_frac: float = 0.3) -> float:
-    """Agreement of the structure-versus-depth profiles: Pearson correlation, over the template's
-    z-slices that are at least min_frac inside the volume, between the per-slice standard deviation
-    of the sampled volume and of the template. Ice, vacuum and the specimen surfaces show up as
-    low-structure slices, so the profile carries depth information that in-plane texture does not."""
-    cnt = m.sum(axis=(1, 2)).astype(float)
-    keep = cnt >= min_frac * m[0].size
-    if keep.sum() < 4:
-        return 0.0
-    vv = np.where(m, v, 0.0)
-    tt = np.where(m, tmpl, 0.0)
-    n = np.maximum(cnt, 1.0)
-
-    def sd(a):
-        mu = a.sum(axis=(1, 2)) / n
-        return np.sqrt(np.maximum((a * a).sum(axis=(1, 2)) / n - mu * mu, 0.0))
-
-    a, b = sd(vv)[keep], sd(tt)[keep]
-    if a.std() < 1e-9 or b.std() < 1e-9:
-        return 0.0
-    return float(np.corrcoef(a, b)[0, 1])
-
-
 def score_terms(vol: NDArray, tmpl: NDArray, A: NDArray, t: NDArray, c: NDArray,
                 W: NDArray | None = None, pad: bool = False) -> dict[str, float]:
     """NCC and NGF separately at one pose (W: optional common-wedge weight, see wedge_mask).
@@ -336,14 +313,13 @@ def score_terms(vol: NDArray, tmpl: NDArray, A: NDArray, t: NDArray, c: NDArray,
     if m.mean() < 0.3:
         return {"ncc": float("nan"), "ngf": float("nan")}
     s, g = ncc(v[m], tmpl[m]), ngf_similarity(v, tmpl, binary_erosion(m, iterations=1))
-    out = {"profile": depth_profile_corr(v, tmpl, m)}
     if pad:
         s, g = _pad_terms(s, g, tmpl, m, pad)
-    return {"ncc": s, "ngf": g, **out}
+    return {"ncc": s, "ngf": g}
 
 
 def _calibrate(vol, tmpl, A, t, c, weight, rng, n: int = 16, rmin: float = 6.0, rmax: float = 20.0, W=None,
-               pad: float = 0.0, profile_weight: float = 0.0):
+               pad: float = 0.0):
     """Off-target mean and spread of NCC and NGF (poses shifted rmin-rmax voxels in-plane).
 
     Returns the objective spec (w, mu_ncc, sd_ncc, mu_ngf, sd_ngf): the 3D objective is then
@@ -359,20 +335,7 @@ def _calibrate(vol, tmpl, A, t, c, weight, rng, n: int = 16, rmin: float = 6.0, 
         if np.isfinite(tt["ncc"]):
             vals.append((tt["ncc"], tt["ngf"]))
     v = np.asarray(vals)
-    spec = (weight, v[:, 0].mean(), v[:, 0].std() + 1e-6, v[:, 1].mean(), v[:, 1].std() + 1e-6)
-    if profile_weight <= 0:
-        return spec
-    # the profile term is about depth, so it is calibrated against depth-shifted poses
-    pv = []
-    for k in range(4 * n):
-        if len(pv) >= n:
-            break
-        dz = rng.uniform(4.0, 10.0) * (1 if k % 2 else -1)
-        tt = score_terms(vol, tmpl, A, t + np.array([dz, 0.0, 0.0]), c, W)
-        if np.isfinite(tt["ncc"]):
-            pv.append(tt["profile"])
-    pv = np.asarray(pv) if pv else np.zeros(2)
-    return spec + (profile_weight, float(pv.mean()), float(pv.std()) + 0.05)
+    return (weight, v[:, 0].mean(), v[:, 0].std() + 1e-6, v[:, 1].mean(), v[:, 1].std() + 1e-6)
 
 
 def _score(vol: NDArray, tmpl: NDArray, A: NDArray, t: NDArray, c: NDArray, min_overlap: float = 0.6,
@@ -398,29 +361,14 @@ def _score(vol: NDArray, tmpl: NDArray, A: NDArray, t: NDArray, c: NDArray, min_
         s, g = _pad_terms(s, g, tmpl, m, pad)
     if obj is None:
         return s
-    w, mn, sn, mg, sg = obj[:5]
-    J = (1.0 - w) * (s - mn) / sn + w * (g - mg) / sg
-    if len(obj) > 5:  # depth-profile term (profile_weight, mean, sd over depth-shifted poses)
-        wp, mp, sp = obj[5:8]
-        J += wp * (depth_profile_corr(v, tmpl, m) - mp) / sp
-    return J
+    w, mn, sn, mg, sg = obj
+    return (1.0 - w) * (s - mn) / sn + w * (g - mg) / sg
 
 
 def _At(x: NDArray, F: NDArray, t0: NDArray) -> tuple[NDArray, NDArray]:
-    """Parameters [rz, ry, rx (deg), dz, dy, dx (voxels), scale change (%)] -> (A, t).
-
-    With 12 parameters the last 5 (all in %) add a small affine part S applied before the
-    rotation: y and x stretch relative to z, and the yx, zy and zx shears."""
-    A = np.exp(x[6] / 100.0) * rotation_zyx(x[0], x[1], x[2])
-    if len(x) > 7:
-        S = np.eye(3)
-        S[1, 1] += x[7] / 100.0
-        S[2, 2] += x[8] / 100.0
-        S[1, 2] = x[9] / 100.0
-        S[0, 1] = x[10] / 100.0
-        S[0, 2] = x[11] / 100.0
-        A = A @ S
-    return A @ F, t0 + x[3:6]
+    """Parameters [rz, ry, rx (deg), dz, dy, dx (voxels), scale change (%)] -> (A, t)."""
+    A = np.exp(x[6] / 100.0) * rotation_zyx(x[0], x[1], x[2]) @ F
+    return A, t0 + x[3:6]
 
 
 def _refine(vol, tmpl, c, x0, F, t0, bounds, obj: tuple | None = None, W=None, pad: bool = False) -> tuple[NDArray, float]:
@@ -583,7 +531,7 @@ def _stability(vol, tm, c, x, F, t0, bounds, n_restarts, rng, obj: tuple | None 
     lo, hi = [b[0] for b in bounds], [b[1] for b in bounds]
     dists = []
     for _ in range(n_restarts):
-        xr = np.clip(x + np.r_[_nudge(rng), np.zeros(len(x) - 7)], lo, hi)
+        xr = np.clip(x + _nudge(rng), lo, hi)
         for v_l, tm_l, obj_l in (levels or [(vol, tm, obj)]):
             xr, _ = _refine(v_l, tm_l, c, xr, F, t0, bounds, obj_l, W, pad)
         Ar, tr = _At(xr, F, t0)
@@ -670,9 +618,8 @@ def align_volumes_constrained(
     wedge_tilt: float | None = None,
     n_starts: int = 1,
     restart_continuation: bool = False,
-    outside_penalty: bool | float = False,
-    profile_weight: float = 0.0,
-    affine_polish: float = 0.0,
+    outside_penalty: bool | float = 0.5,
+    learned_model=None,
 ) -> AlignmentResult:
     """Register `high` into `low` with rotation and scale held near shared values.
 
@@ -709,14 +656,12 @@ def align_volumes_constrained(
     depth scan, the refinement and the calibration) instead of being left out of the score.
     Without it a box may hang up to 40% out of the volume and the dropped voxels cannot count
     against it, which favours shallow placements at the top of the volume. A number in (0, 1)
-    counts the outside part with that weight (partial penalty).
+    counts the outside part with that weight (partial penalty); True = 1, False = 0. Default 0.5:
+    the only setting that passed the benchmark and cross-reconstruction checks
+    (results/improvements, run 49942416591).
 
-    profile_weight: adds wp * z(depth-profile agreement) to the 3D objective (needs ngf_weight > 0
-    for the calibration); see depth_profile_corr. It is z-scored against depth-shifted poses.
-
-    affine_polish: if > 0, a last refinement at the finest level also fits 5 small affine terms
-    (two relative stretches and three shears, each within +-affine_polish %), see _At. The
-    stability restarts then use the same 12 parameters.
+    learned_model: a learned.PairModel; needed when channels include "learned" (the learned
+    feature correlation map is then fused with the other channels' maps).
     """
     outside_penalty = float(outside_penalty)
     log = print if verbose else (lambda *a, **k: None)
@@ -740,9 +685,20 @@ def align_volumes_constrained(
         t2d = project(downsample(high, scale * prior["rel_scale"]))  # 2D template at the prior scale
         chm = {ch: channel_map(CHANNELS[ch](L, highpass_sigma=highpass_sigma),
                                CHANNELS[ch](t2d, highpass_sigma=highpass_sigma), angles, flip_yx=flip[1:])
-               for ch in channels}
-        fmap = fuse([cm["best_map"] for cm in chm.values()])
+               for ch in channels if ch != "learned"}
+        maps = [cm["best_map"] for cm in chm.values()]
         r = next(iter(chm.values()))["radius"]
+        if "learned" in channels:
+            from hackathon_alignment.learned import learned_score_map, prep
+
+            if learned_model is None:
+                raise ValueError('channel "learned" needs learned_model')
+            t2l = t2d[::int(flip[1]), ::int(flip[2])]  # diag(flip) about the template centre
+            lmap, lr = learned_score_map(learned_model, prep(L, highpass_sigma), prep(t2l, highpass_sigma), angles)
+            if lmap.shape != maps[0].shape or lr != r:
+                raise ValueError(f"learned map {lmap.shape}/{lr} does not match {maps[0].shape}/{r}")
+            maps.append(lmap)
+        fmap = fuse(maps)
         z = np.where(np.isfinite(fmap), fmap, -np.inf)
         if len(occupied_yx):
             side = float(t2d.shape[1])  # footprint side, low-mag px
@@ -793,8 +749,7 @@ def align_volumes_constrained(
         zsc = [_score(vol0, tm_levels[0], A0, np.array([z, *(cyx - origin[1:])]), c, W=W, pad=outside_penalty)
                for z in zs]
         t0 = np.array([zs[int(np.argmax(zsc))], *(cyx - origin[1:])])
-        obj0 = (_calibrate(vol0, tm_levels[0], A0, t0, c, ngf_weight, rng, W=W, pad=outside_penalty,
-                           profile_weight=profile_weight)
+        obj0 = (_calibrate(vol0, tm_levels[0], A0, t0, c, ngf_weight, rng, W=W, pad=outside_penalty)
                 if ngf_weight > 0 else None)
         best_s = None
         for k in range(max(1, n_starts)):
@@ -812,8 +767,7 @@ def align_volumes_constrained(
         for sm, tm in zip(smoothing[1:], tm_levels[1:]):
             cd["vol"] = standardize(bandpass(cd["crop"], sm, highpass_sigma))
             Ac, tc = _At(cd["x"], F, cd["t0"])
-            cd["obj"] = (_calibrate(cd["vol"], tm, Ac, tc, c, ngf_weight, rng, W=W, pad=outside_penalty,
-                                    profile_weight=profile_weight)
+            cd["obj"] = (_calibrate(cd["vol"], tm, Ac, tc, c, ngf_weight, rng, W=W, pad=outside_penalty)
                          if ngf_weight > 0 else None)
             cd["x"], cd["fine"] = _refine(cd["vol"], tm, c, cd["x"], F, cd["t0"], bounds, cd["obj"], W, outside_penalty)
     finalists = sorted(cands[:n_finalists], key=lambda d: -d["fine"])
@@ -821,11 +775,6 @@ def align_volumes_constrained(
     margin = best["fine"] - finalists[1]["fine"] if len(finalists) > 1 else float("nan")
     if evidence == "fused":
         margin = ev_margin
-    if affine_polish > 0:
-        bounds = bounds + [(-affine_polish, affine_polish)] * 5
-        best["x"], best["fine"] = _refine(best["vol"], tm_levels[-1], c, np.r_[best["x"], np.zeros(5)], F,
-                                          best["t0"], bounds, best["obj"], W, outside_penalty)
-        log(f"  affine polish: {np.round(best['x'][7:], 3)} %")
 
     A, t = _At(best["x"], F, best["t0"])
     M = homogeneous(A, t + best["origin"] - A @ c) @ np.diag([*scale, 1.0])
@@ -871,10 +820,6 @@ def align_volumes_constrained(
             "n_starts": n_starts,
             "restart_continuation": restart_continuation,
             "outside_penalty": outside_penalty,
-            "profile_weight": profile_weight,
-            "affine_polish": affine_polish,
-            "affine_terms_pct": best["x"][7:].tolist() if len(best["x"]) > 7 else None,
-            "depth_profile": terms.get("profile"),
             "inside_fraction": float(np.isfinite(_sample(best["vol"], A, best["t0"] + best["x"][3:6], c, tm_plain.shape)).mean()),
             "ngf_3d": terms["ngf"],
             "objective": best["fine"],

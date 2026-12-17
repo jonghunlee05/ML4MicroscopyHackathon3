@@ -77,6 +77,16 @@ class PairModel:
         self.log_t.data = d["log_t"].to(self.device)
 
 
+def load_model(path, device: str = "cpu", channels: int = 8, width: int = 32) -> PairModel:
+    """A PairModel saved with torch.save(model.state_dict()), ready for inference."""
+    import torch
+
+    model = PairModel(channels, width, device)
+    model.load_state_dict(torch.load(path, map_location=device))
+    model.train(False)
+    return model
+
+
 def _corr_logits(model: PairModel, tmpl, search):
     """tmpl (B,1,t,t), search (B,1,s,s) -> logits (B, (s-t+1)^2) of template-feature correlation."""
     import torch

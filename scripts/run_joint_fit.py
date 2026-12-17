@@ -75,7 +75,9 @@ def main() -> None:
     p.add_argument("--occupied-from", help="results.json whose reliable/uncertain tomograms mark occupied areas "
                    "(fused evidence only; each tomogram ignores its own entry)")
     p.add_argument("--channels", nargs="+", default=["intensity", "membrane", "mind"],
-                   help="2D evidence channels to fuse (fused evidence only): intensity membrane mind")
+                   help="2D evidence channels to fuse (fused evidence only): intensity membrane mind learned")
+    p.add_argument("--learned-model", default=None,
+                   help="trained PairModel (.pt) for the \"learned\" channel (needs torch)")
     p.add_argument("--ngf-weight", type=float, default=None,
                    help="weight w of normalised gradient fields in the 3D objective (1-w) z_NCC + w z_NGF; "
                         "default 0.5 with --evidence fused, 0 (plain NCC) otherwise")
@@ -85,14 +87,10 @@ def main() -> None:
                    help="multistart: several coarse Powell starts per candidate, and stability restarts that run "
                         "the same coarse-to-fine schedule as the fit")
     p.add_argument("--starts", type=int, default=6, help="starts per candidate with --optimizer multistart")
-    p.add_argument("--outside-penalty", action="store_true",
-                   help="count the part of the box outside the medium volume as no match in the 3D score")
-    p.add_argument("--outside-weight", type=float, default=None,
-                   help="partial outside penalty: weight in (0, 1] for the part outside (overrides --outside-penalty)")
-    p.add_argument("--profile-weight", type=float, default=0.0,
-                   help="add this weight x z(depth-profile agreement) to the 3D objective")
-    p.add_argument("--affine-polish", type=float, default=0.0,
-                   help="final refinement also fits 2 stretches and 3 shears within +- this many %%")
+    p.add_argument("--outside-weight", type=float, default=0.5,
+                   help="weight of the part of the box outside the medium volume in the 3D score "
+                        "(0 = left out, as before; 1 = full outside penalty; default 0.5)")
+    p.add_argument("--outside-penalty", action="store_true", help="same as --outside-weight 1")
     p.add_argument("--reference", help="results.json of another run (e.g. the IsoNet joint fit) to compare positions with")
     args = p.parse_args()
     if args.ngf_weight is None:
@@ -111,6 +109,11 @@ def main() -> None:
     (out / "shared_parameters.json").write_text(json.dumps(shared_all, indent=2))
 
     low = np.asarray(get_mrc_stack(args.low), np.float32)
+    learned_model = None
+    if "learned" in args.channels:
+        from hackathon_alignment.learned import load_model
+
+        learned_model = load_model(args.learned_model)
     v_low = voxel_size_zyx(args.low)
     nm = float(v_low[0]) / 10
     print(f"low: {args.low}  shape {low.shape}  voxel {v_low} A  |  {len(highs)} high-mag volumes")
@@ -132,9 +135,8 @@ def main() -> None:
                                         channels=args.channels, ngf_weight=args.ngf_weight,
                                         wedge_tilt=args.wedge_tilt,
                                         n_starts=args.starts if args.optimizer == "multistart" else 1,
-                                        outside_penalty=(args.outside_weight if args.outside_weight is not None
-                                                         else args.outside_penalty),
-                                        profile_weight=args.profile_weight, affine_polish=args.affine_polish,
+                                        outside_penalty=1.0 if args.outside_penalty else args.outside_weight,
+                                        learned_model=learned_model,
                                         restart_continuation=args.optimizer == "multistart")
         d = res.to_dict()
         d["candidate_margin"] = d["extra"]["candidate_margin"]

@@ -249,29 +249,3 @@ def test_partial_outside_penalty_interpolates():
     t[0] = 4.0
     full, half, none = (_score(vol, tm, np.eye(3), t, c, pad=p) for p in (1.0, 0.5, 0.0))
     assert full < half < none
-
-
-def test_depth_profile_and_affine_polish():
-    """The depth-profile term peaks at the true depth, and the fit with the profile term and the
-    affine polish still recovers a known transform with near-zero affine terms."""
-    from hackathon_alignment.align import align_volumes_constrained, depth_profile_corr
-
-    low, high, M_true = make_synthetic_pair(seed=5, scale=0.275 * 1.03, angle_deg=1.0, tilt_deg=(0.5, -0.5),
-                                            center_low=(22.0, 95.0, 60.0))
-    # a specimen layer (structure in z 12-30, empty above and below): the profile finds its depth
-    rng = np.random.default_rng(0)
-    z = np.arange(60)[:, None, None]
-    env = ((z >= 12) & (z < 30)).astype(float) + 0.1
-    layer = env * rng.standard_normal((60, 40, 40))
-    tmpl = layer[8:27] + 0.3 * rng.standard_normal((19, 40, 40))
-    mask = np.ones(tmpl.shape, bool)
-    prof = {dz: depth_profile_corr(layer[8 + dz:27 + dz], tmpl, mask) for dz in (-6, 0, 6)}
-    assert prof[0] > max(prof[-6], prof[6]), prof
-    prior = {"angle": 1.0, "tilt_y": 0.0, "tilt_x": 0.0, "rel_scale": 1.03}
-    res = align_volumes_constrained(low, high, 0.275, prior, n_restarts=2, verbose=False, evidence="fused",
-                                    channels=("intensity", "membrane", "mind"), ngf_weight=0.5,
-                                    profile_weight=0.5, affine_polish=2.0)
-    assert corner_distance(res.matrix, M_true, high.shape) < 1.0
-    assert len(res.extra["objective_calibration"]) == 8
-    assert max(abs(v) for v in res.extra["affine_terms_pct"]) < 2.0
-    assert np.isfinite(res.stability_median_vox)
