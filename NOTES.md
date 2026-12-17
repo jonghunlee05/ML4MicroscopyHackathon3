@@ -230,6 +230,11 @@ fused 17.7. Every channel finds the reference position for all 12. Slab alone he
   half-image models (templates from x < 401 or x ≥ 721), each synthetic case scored by the model that never saw
   its region (the synthetic tomograms are cut from the same medium tomogram); null tomograms: the v2 model.
 - Same adoption rule, against the final pipeline (synthetic reliable max ≤ 2.37 nm + 0.05).
+- **Result on real data: not adopted** (results/learned_fusion_{isonet,raw,deconv}). Labels 10/3/1 and margins
+  up 3–5 z everywhere, but ts_009 stays "reliable" while moving 52.8 nm across reconstructions (3.8 nm before):
+  on raw/deconv the learned channel pulls it to a different spot with a worse 3D match (NCC 0.37 vs 0.43 raw,
+  0.27 vs 0.35 deconv). ts_005 turns reliable but still moves 10.3 nm. Shared geometry unchanged. Fails the
+  ≤ 4 nm rule regardless of the benchmark, so the learned channel stays a separate cross-check.
 
 ## Compute notes / gotchas
 - GitHub `workflow_dispatch` needs the workflow on the default branch → we trigger by pushing `.github/*.trigger` files.
