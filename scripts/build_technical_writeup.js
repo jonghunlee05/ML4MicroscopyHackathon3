@@ -187,7 +187,7 @@ add(H2("4.4 3D refinement"));
 add(P("Starting from the 2D answer (after a sweep over depth z), the full 3D transform is refined by maximising an objective J between the resampled template T and the medium volume sampled through the current transform. J is NCC alone in the earlier versions and NCC plus NGF in the final one (Section 4.12, Eq. 28):"));
 add(eq([sup("x", "*"), r(" = "), op("arg max", "x", [r("J"), par([sub("V", "m"), par([r("A"), par("x"), par("p − c"), r(" + t"), par("x")]), r(", T"), par("p")])])]));
 add(eq([r("x = "), par([r("θ, "), sub("φ", "y"), r(", "), sub("φ", "x"), r(", Δz, Δy, Δx, κ")])]));
-add(P("c is the template centre. The 7 parameters are optimised with Powell's derivative-free method (Section 8.5) within bounds. If less than 60% of the template falls inside the medium volume, the score is set below any real correlation, so the optimiser is pushed back inside."));
+add(P("c is the template centre. The 7 parameters are optimised with Powell's derivative-free method (Section 8.5) within bounds. If less than 60% of the template falls inside the medium volume, the score is set below any real correlation, so the optimiser is pushed back inside. Several fits sit exactly at this limit; a depth scan of every fitted pose (scripts/depth_scan.py) shows why, and the option tested against it is in Section 7.7."));
 
 add(H2("4.5 Stability from perturbed restarts"));
 add(P("To measure precision for each tomogram, the refinement is restarted from perturbed starting points (rotation ±3°, tilts ±2°, shifts ±2 voxels, scale ±2%). Two transforms are compared by the largest displacement of the eight corners of the template box:"));
@@ -264,7 +264,8 @@ add(P([b("Null set. "), "Every real high-mag tomogram is mirrored in x, and also
 
 // 5 ---------------------------------------------------------------------------------
 add(H1("5. Pipeline figures"));
-add(fig(REPO + "docs/figures/pipeline.png", 2055, 1014, "The pipeline. Orange: the 2D evidence step that decides where a tomogram sits. Blue: the shared geometry learned across tomograms. Green: the reliability label that every result carries. The global-layout step feeds confident placements back to exclude occupied areas."));
+add(P([b("In one sentence: 2D finds where on the floor plan, 3D finds which floor. "), "Think of the medium tomogram as a building and each high-mag tomogram as one small room. Both are flattened into top-down pictures (Eq. 3) and the room is searched for on the floor plan with the FFT (Section 4.3), giving x, y and the in-plane angle; no depth is chosen there. The 3D step (Section 4.4) holds that spot, sweeps the box through depth, then refines all 7 parameters and checks the answer."]));
+add(fig(REPO + "docs/figures/kd/architecture.png", 2720, 1190, "The pipeline. Orange: 2D search on top-down images (FFT). Blue: the shared geometry learned across tomograms. Grey: 3D depth scan, Powell refinement and stability checks. Green: the reliability label. Every output is made from the one 3D transform."));
 add(fig(REPO + "docs/figures/chain.png", 1590, 440, "Chaining magnifications (Eq. 24). High → medium uses the joint fit; medium → low uses a free fit.", 5.5));
 add(fig(REPO + "docs/figures/zoom.png", 2498, 740, "The registration problem on real data (ts_003). Left: medium-mag slab with the placed footprint. Middle: that square enlarged. Right: the high-mag tomogram of the same area; the curved membrane appears in both."));
 add(fig(REPO + "docs/figures/search.png", 1998, 902, "Step 2 (Eq. 9): fused score for every possible position of ts_003 at the shared angle. One peak stands out clearly."));
@@ -284,21 +285,23 @@ add(table("Status of each component.", ["Component", "Status", "Notes"],
    ["MIND and NGF (4.12)", "Done", "Adopted: same placements from MIND, NGF halves cross-reconstruction disagreement"],
    ["Summary figure, README, overview deck", "Done", "In the repository"],
    ["Learned channel (4.8)", "Done", "Finds all 12 positions held out; no gain in fusion, so not used"],
-   ["Clean-copy check", "Done", "Fresh clone on GitHub Actions (Python 3.13, README install): 14/14 tests pass; ts_003 and ts_012 reproduced to 0.000 nm with the same labels (clean-copy.yml)"],
+   ["Clean-copy check", "Done", "Fresh clone on GitHub Actions (Python 3.13, README install): 15/15 tests pass; ts_003 and ts_012 reproduced to within 0.01 nm with the same labels (clean-copy.yml)"],
    ["Ground-truth benchmark and null test (4.14)", "Done", "22/22 reliable within 2.4 nm of the truth; 28/28 null tomograms unreliable"],
    ["Low-mag frame export (4.13)", "Done", "Medium and 14 high-mag tomograms in the low frame, mosaic"],
+   ["3D figures and animations", "Done", "Placement view, orthogonal cuts, rotating view and depth sweep (docs/figures/kd/)"],
    ["Wedge-aware scoring, multistart (7.7)", "Tested", "Not adopted: they hide a real depth ambiguity"],
+   ["Depth scan and outside penalty (7.7)", "Tested", "Not adopted: benchmark 23/24 → 19/24; ts_005 and ts_010 stay uncertain"],
    ["ts_006, ts_008", "Open", "Candidate positions only; weak 3D match"],
-   ["Presentation slides", "Done", "11 slides plus 3 backups"]],
+   ["Presentation slides", "Done", "14 slides plus 4 backups, with the 3D videos"]],
   [0.36, 0.13, 0.51],
-  [GREEN, GREEN, GREEN, GREEN, GREEN, GREEN, GREEN, GREEN, GREEN, GREEN, GREEN, GREEN, GREEN, GREEN, AMBER, RED, GREEN]));
+  [GREEN, GREEN, GREEN, GREEN, GREEN, GREEN, GREEN, GREEN, GREEN, GREEN, GREEN, GREEN, GREEN, GREEN, GREEN, AMBER, AMBER, RED, GREEN]));
 add(P([b("Compute. "), "Everything except the learned channel runs on CPU, on GitHub Actions runners and Kaggle notebooks; the joint fit takes about 3–5 minutes per tomogram. GPU was used only for the learned channel: 63 minutes on a Kaggle GPU, against a budget of 3 hours."]));
 
 // 7 ---------------------------------------------------------------------------------
 add(H1("7. Benchmark results"));
 add(H2("7.1 Synthetic recovery"));
-add(P("On synthetic pairs with known transforms (rotations 37°, 120° and 211° with tilts and shifts), the free pipeline recovers the transform to about 0.1 low-mag voxel (about 0.4 nm at 40 Å). The test suite also checks the constrained fit, the shared-parameter estimate, the export line-up, the occupied-area exclusion, and the MIND and NGF terms; all 12 tests pass (80 s)."));
-add(P([b("Clean-copy check. "), "To confirm that someone else can reproduce the work, the repository was cloned fresh from GitHub and installed into a new Python 3.13 environment. All 9 tests pass (79 s). The documented joint-fit command reproduces the committed placement of ts_003 exactly (corner distance 0.000 nm; NCC 0.424, margin 16.7 z, reliable) in 2.5 minutes on a laptop CPU. The export command writes the transforms and both resampled volumes."]));
+add(P("On synthetic pairs with known transforms (rotations 37°, 120° and 211° with tilts and shifts), the free pipeline recovers the transform to about 0.1 low-mag voxel (about 0.4 nm at 40 Å). The test suite also checks the constrained fit, the shared-parameter estimate, the export line-up, the occupied-area exclusion, and the MIND and NGF terms; all 15 tests pass."));
+add(P([b("Clean-copy check. "), "To confirm that someone else can reproduce the work, the repository was cloned fresh from GitHub and installed into a new Python 3.13 environment. All 15 tests pass (2.3 min). The documented joint-fit command reproduces the committed placements of ts_003 and ts_012 to within 0.01 nm, with the same labels and NCC (0.423 and 0.407), on a GitHub Actions CPU runner (clean-copy.yml). The export command writes the transforms and both resampled volumes."]));
 add(H2("7.2 Effect of each idea"));
 add(table("Outcome on the 14 high-mag tomograms by method version.", ["Version", "Result", "Comment"],
   [["Free fit (each tomogram alone)", "7 confident, 3 unstable, 4 wrong angle", "Wrong fits had angles of 82–303° and NCC ≤ 0.27"],
@@ -327,6 +330,8 @@ add(table("Effect of NGF on agreement between reconstructions: worst cross-recon
 add(fig(REPO + "docs/figures/poster_ngf_effect.png", 2578, 1010, "Worst cross-reconstruction shift per tomogram before (NCC only) and after (NCC + NGF). The green band is one medium-mag voxel (4 nm). With NGF the raw re-run labels 7 / 6 / 1 and the deconvolved re-run 8 / 5 / 1."));
 add(fig(REPO + "results/final_summary_figure.png", 1864, 1142, "Summary. A: footprints in the medium tomogram, by label. B: agreement across reconstructions (log scale; shaded band = one medium-mag voxel). C: all three magnifications in the low-mag frame."));
 add(fig(REPO + "results/joint_mind_ngf_isonet/aligned/mosaic_preview.png", 1540, 814, "Mosaic of the medium slab with the 12 placed high-mag tomograms pasted in (right: pasted regions outlined). Membranes continue across the seams."));
+add(fig(REPO + "docs/figures/kd/placement3d.png", 2550, 1088, "The placements in 3D. Left: each high-mag tomogram as a box in the medium specimen slab (depth stretched ×3). Right: the depth range of each box; boxes past depth 0 hang partly outside the medium volume. Animated: docs/figures/kd/anim/rotate3d.mp4."));
+add(fig(REPO + "docs/figures/kd/orthoslices.png", 2550, 952, "3D check for ts_003: top cut and two side cuts through the high-mag tomogram, the medium tomogram resampled with the fitted transform, and a checkerboard of the two. Membranes cross the tiles in all three directions. Animated sweep through depth: docs/figures/kd/anim/depth_sweep.mp4."));
 add(H2("7.4 Learned channel"));
 add(P("Run separately on a Kaggle GPU (63 minutes). In this run, reference positions come from the intensity joint fit, so the classical numbers differ slightly from Table 8. Every channel finds the reference position (within 4 pixels) for all 12 placed tomograms."));
 const lrn = [["003", "14.7", "17.3", "12.3", "19.7", "21.0"], ["004", "11.0", "19.9", "7.7", "20.1", "20.5"], ["007", "6.2", "8.0", "3.8", "9.9", "9.9"], ["009", "14.2", "16.9", "3.9", "19.4", "17.5"],
@@ -348,12 +353,13 @@ add(table("Synthetic tomograms with a known pose, by difficulty (true-pose NCC),
 add(P([b("Reading the table. "), "All 22 tomograms labelled reliable are within 2.4 nm of the truth (median 0.8 nm). The uncertain one is at 2.3 nm, with a margin of 3.9 z, just under the threshold. The only miss (262 nm) is the one labelled unreliable; its fitted NCC is 0.05. In the null set all 28 are labelled unreliable. Their margins have a median of 0.2 z and a maximum of 1.4 z, against the threshold of 4 z, and their NCC is at most 0.17. So the threshold, which was chosen after seeing the data, sits well above anything a non-matching tomogram reached. The real ts_006 (5.9 z) and ts_008 (2.8 z) beat every null margin, so their 2D candidates are probably real; only their 3D match is too weak. The synthetic set is easier than the real data. Apart from the one miss, none shows the 8–16 nm restart spread of the four real uncertain tomograms, so the benchmark tests the reliable regime well and the uncertain one only weakly."]));
 add(fig(REPO + "docs/figures/benchmark.png", 2210, 782, "Left: true error of the 24 synthetic tomograms (log scale), by difficulty and coloured by the label the pipeline gave. Right: margin Δ of the 28 null tomograms (grey) and of the correctly placed synthetic ones (blue); dashed line = the 4 z threshold."));
 
-add(H2("7.7 Tested, not adopted: wedge-aware scoring and a multistart optimiser"));
+add(H2("7.7 Tested, not adopted: wedge-aware scoring, multistart and an outside penalty"));
 add(P("Two further options were implemented and run on all three reconstructions and on the benchmark. Wedge-aware scoring compares the volumes only on the Fourier region that a ±55° tilt series about y measures. Measured on the data, the tilt axis is y, and the power falls off past 50–60° at both magnifications. Multistart starts Powell 6 times per candidate, and its stability restarts run the same coarse-to-fine schedule as the fit."));
 add(table("Variants compared. Cross-reconstruction: the worst corner distance among tomograms labelled reliable on IsoNet.", ["Variant", "IsoNet labels", "Worst cross-reconstruction, reliable", "Synthetic within 4 nm", "Minutes per tomogram"],
-  [[[b("Current (MIND + NGF)")], "8 / 4 / 2", [b("3.8 nm")], "23 / 24", "3.7"], ["+ wedge", "9 / 3 / 2", "92 nm", "23 / 24", "6.3"], ["+ multistart", "9 / 4 / 1", "88 nm", "23 / 24", "10.6"], ["+ wedge + multistart", "10 / 2 / 2", "89 nm", "23 / 24", "15.0"]],
-  [0.26, 0.16, 0.24, 0.17, 0.17], [GREEN, RED, RED, RED]));
+  [[[b("Current (MIND + NGF)")], "8 / 4 / 2", [b("3.8 nm")], "23 / 24", "3.7"], ["+ wedge", "9 / 3 / 2", "92 nm", "23 / 24", "6.3"], ["+ multistart", "9 / 4 / 1", "88 nm", "23 / 24", "10.6"], ["+ wedge + multistart", "10 / 2 / 2", "89 nm", "23 / 24", "15.0"], ["+ outside penalty", "10 / 3 / 1", "10 nm", "19 / 24", "7.0"]],
+  [0.26, 0.16, 0.24, 0.17, 0.17], [GREEN, RED, RED, RED, RED]));
 add(P([b("Reading the table. "), "Both options make the restarts agree, so more tomograms pass as reliable, and neither changes the benchmark. But ts_010, and ts_005 with the wedge option, are then labelled reliable while their IsoNet and deconvolved placements are 55–90 nm apart. In every variant and every reconstruction the in-plane position agrees within one voxel; what flips is the depth, between about 2–7 and about 18–19 medium voxels. That is a genuine two-depth ambiguity. The current pipeline reports it as uncertain, and the options would hide it, so they stay off by default."]));
+add(P([b("Outside penalty. "), "Because the 3D score uses only voxels inside the medium volume, a box may hang up to 40% outside it. A depth scan of every fitted pose (scripts/depth_scan.py) showed several fits at exactly that limit, and that scoring the outside part as no match keeps all 8 reliable depths and picks one depth for ts_005 in all three reconstructions. Run as a full option (--outside-penalty), it failed the adoption tests set beforehand: the benchmark fell from 23/24 to 19/24 within 4 nm and the largest reliable error rose from 2.4 to 4.8 nm, because the 4 newly missed synthetic boxes truly overhang the volume by 1–5 voxels; and ts_005 was labelled reliable while still moving 10 nm between reconstructions. Null tests stayed 28/28 unreliable. The option stays off; ts_005 and ts_010 stay uncertain."]));
 
 // 8 ---------------------------------------------------------------------------------
 add(H1("8. Theoretical background"));

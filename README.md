@@ -30,17 +30,26 @@ are *unreliable*: they are reported as candidate positions only.
 | tomogram | label | NCC | why |
 |---|---|---|---|
 | 003, 004, 007, 009, 011, 012, 013, 015 | reliable | 0.34–0.49 | clear winner, restarts agree to ≤2.5 nm |
-| 001, 002, 005, 010 | uncertain | 0.31–0.51 | in-plane position is clear, but restarts spread 8–16 nm; for 005 and 010 the depth is ambiguous (two solutions ~15 voxels apart) |
+| 001, 002, 005, 010 | uncertain | 0.31–0.51 | in-plane position is clear, but restarts spread 8–16 nm; for 005 and 010 the depth is ambiguous (two solutions ~15 voxels apart; a fix was tested and rejected, see below) |
 | 006, 008 | unreliable | 0.12, 0.25 | weak 3D match; candidate position only |
 
 ## Method
+
+![architecture](docs/figures/kd/architecture.png)
+
+In one sentence: **2D finds where on the floor plan, 3D finds which floor.** Think of the medium tomogram as a
+building and each high-mag tomogram as one small room. Both are flattened into top-down pictures and the
+room is searched for on the floor plan (x, y, rotation); no depth is chosen there. The 3D step then holds that
+spot, slides the box up and down to find the depth, fine-tunes tilt and scale, and checks the answer.
 
 The matrix convention follows the starter code: a 4×4 scipy `affine_transform` *pull* matrix in (z, y, x) order,
 mapping a high-mag voxel to a low-mag voxel. `transforms.json` gives it in voxel and in physical (Å) units.
 
 1. **Search every position at once (2D).** The high-mag tomogram is resampled to the low-mag voxel size. The
-   low-mag volume is projected through the specimen slab. An FFT-based masked normalised cross-correlation
-   then scores every position for every in-plane angle, so there is no starting guess to get wrong.
+   low-mag volume is projected through the specimen slab (summed over z 0–50, the slices holding the cell).
+   A masked normalised cross-correlation then scores every position for every in-plane angle. It is computed
+   with the FFT (correlation = one multiplication in frequency space, N log N instead of N² for all ~1 million
+   positions), so there is no starting guess to get wrong.
 2. **Refine in 3D.** A depth sweep, then a 7-parameter Powell refinement: in-plane angle, two tilts, 3D shift
    and scale. The objective is J = ½·z(NCC) + ½·z(NGF). Each term is z-scored against 16 deliberately wrong
    poses of the same tomogram, so the two are on the same scale. NGF (normalised gradient fields) measures
@@ -124,12 +133,16 @@ probably real, and it is the 3D match that is too weak to claim them. The synthe
 the real ones: apart from the one failure, none shows the 8–16 nm restart spread of the 4 real uncertain tomograms.
 ![benchmark](docs/figures/benchmark.png)
 
-**Tested, not adopted: wedge-aware scoring and a multistart optimiser.**
+**Tested, not adopted: wedge-aware scoring, a multistart optimiser and an outside penalty for depth.**
 
 - *Wedge-aware scoring* (`--wedge-tilt 55`) compares the volumes only on the Fourier region both tilt series
   measured. The tilt axis is y, and the power falls off past about 50–60° at both magnifications.
 - *Multistart* (`--optimizer multistart`) uses 6 Powell starts per candidate, and its stability restarts
   run the same coarse-to-fine schedule as the fit.
+- *Outside penalty* (`--outside-penalty`) targets the depth ambiguity. The 3D score normally uses only the
+  voxels inside the medium volume, so a box may hang up to 40% outside it, and several fits sit exactly at that
+  limit (`scripts/depth_scan.py`, `docs/figures/depth_scan.png`). With the penalty, the part outside counts as
+  no match.
 
 | variant | labels (rel/unc/unrel) | worst cross-reconstruction, reliable | synthetic within 4 nm | min / tomogram |
 |---|---|---|---|---|
@@ -137,11 +150,15 @@ the real ones: apart from the one failure, none shows the 8–16 nm restart spre
 | + wedge | 9 / 3 / 2 | 92 nm | 23 / 24 | 6.3 |
 | + multistart | 9 / 4 / 1 | 88 nm | 23 / 24 | 10.6 |
 | + both | 10 / 2 / 2 | 89 nm | 23 / 24 | 15.0 |
+| + outside penalty | 10 / 3 / 1 | 10 nm | 19 / 24 | 7.0 |
 
 Both make the restarts agree, so more tomograms pass as *reliable*. But for ts_005 and ts_010 the
 reconstructions then disagree by 55–90 nm. In every variant and reconstruction the in-plane position agrees
 within a voxel; what flips is the depth, between two solutions about 15 medium voxels apart. That ambiguity
 is real, and the current label of *uncertain* reports it honestly, so the defaults stay as they are.
+The outside penalty failed for a different reason: it broke 4 synthetic tests whose true box really does
+overhang the volume by 1–5 voxels (reliable max error 2.4 → 4.8 nm), and it labelled ts_005 *reliable* while
+ts_005 still moves 10 nm between reconstructions.
 Details: `results/variants/`, `scripts/compare_variants.py`.
 
 The organiser's SSIM score is computed too, but it is low everywhere (0.07–0.25) and once ranked a clearly
@@ -158,7 +175,10 @@ wrong fit highest, so it is not used for decisions.
 | `results/free_medium_to_low/` | medium→low fit |
 | `results/low_frame/` | medium and high-mag tomograms in the low-mag frame: `transforms_low_frame.json` (voxel and Å, full frame and crop), `mosaic_preview.png`; MRC volumes not in git |
 | `results/benchmark/` | ground-truth benchmark and null test: `benchmark_summary.csv`, `benchmark_report.json`, per-shard fits |
-| `results/variants/`, `results/v2_*` | wedge-aware / multistart comparison |
+| `results/variants/`, `results/v2_*`, `results/v3_outside_*` | wedge-aware / multistart / outside-penalty comparison |
+| `results/depth_scan_*` | depth scan of every fitted pose (score vs depth, all three reconstructions) |
+| `docs/figures/kd/anim/` | `rotate3d.mp4/.gif` (the 14 boxes in the medium volume, turning) and `depth_sweep.mp4/.gif` (a sweep down through ts_003 with the high-mag tomogram pasted in) |
+| `docs/key_documentation.docx`, `docs/presentation.pptx`, `docs/overview.pptx`, `docs/technical_writeup.docx` | key documentation (12 pages), talk, plain-language deck, full write-up |
 | `results/ablation/` | evidence-type comparison |
 | `results/learned/` | learned-channel results, log and trained model (250 KB) |
 | `results/final_summary_figure.png` | the figure above |
@@ -169,6 +189,12 @@ The aligned volumes (MRC, about 2 GB) are not in git. To rebuild them, run `expo
 - each high-mag tomogram in the medium-mag frame;
 - the medium-mag volume on each high-mag grid;
 - a mosaic volume, plus a label map of which tomogram fills each voxel.
+
+**In 3D.** Left: all 14 boxes at their fitted depth and tilt on the real medium image. Right: a sweep down
+through ts_003; membranes run straight across the pasted edge at every depth, which only happens if the depth
+and tilt are right.
+
+<img src="docs/figures/kd/anim/rotate3d.gif" width="49%"> <img src="docs/figures/kd/anim/depth_sweep.gif" width="49%">
 
 ![low frame](results/low_frame/mosaic_preview.png)
 *All three magnifications in the low-mag frame: the medium tomogram (blue) and the 12 placed high-mag tomograms
@@ -229,10 +255,10 @@ python scripts/analyse_benchmark.py --runs results/benchmark/run --out results/b
 The joint fit takes about 3–5 minutes per tomogram on a GitHub Actions CPU runner. The GitHub Actions workflows in
 `.github/workflows/` run the same steps: `joint-fit.yml`, `joint-fit-robust.yml` (raw/deconv), `joint-fit-mind.yml` (MIND ± NGF on all three
 reconstructions), `low-medium.yml`, `benchmark.yml` (benchmark, null test, low-frame export) and
-`joint-fit-v2.yml` (wedge / multistart comparison) and `clean-copy.yml` (fresh install, tests, README joint fit vs committed results).
+`joint-fit-v2.yml` (wedge / multistart comparison), `depth-scan.yml` and `joint-fit-v3.yml` (depth diagnosis and the outside penalty) and `clean-copy.yml` (fresh install, tests, README joint fit vs committed results).
 
-Tests: `pytest tests/` (about 80 s; checked on a fresh clone with Python 3.13 by `.github/workflows/clean-copy.yml`, which also reruns the README joint fit on ts_003 and ts_012 and matches the committed placements to 0.000 nm). They cover recovery of known transforms on synthetic data, the joint fit, the export
-line-up, the occupied-area exclusion, MIND, NGF, the wedge mask and the multistart options (14 tests).
+Tests: `pytest tests/` (about 2 min; checked on a fresh clone with Python 3.13 by `.github/workflows/clean-copy.yml`: 15/15 pass, and the README joint fit on ts_003 and ts_012 matches the committed placements to within 0.01 nm with the same labels). They cover recovery of known transforms on synthetic data, the joint fit, the export
+line-up, the occupied-area exclusion, MIND, NGF, the wedge mask, the multistart and the outside-penalty options (15 tests).
 
 ## Code
 
@@ -243,6 +269,8 @@ line-up, the occupied-area exclusion, MIND, NGF, the wedge mask and the multista
 - `scripts/make_benchmark.py`, `analyse_benchmark.py`: ground-truth benchmark and null test.
 - `scripts/chain_to_low.py`: export into the low-mag frame.
 - `report.py`: overlay figures.
+- `scripts/depth_scan.py`, `analyse_depth_scan.py`: score vs depth for every fitted pose.
+- `scripts/make_3d_figures.py`, `make_3d_animation.py`, `make_architecture.py`, `make_kd_figures.py`: figures and animations for the docs.
 - `compare.py`, `utils.py`: starter code (scoring, IO).
 
 ## Limits
@@ -251,6 +279,7 @@ line-up, the occupied-area exclusion, MIND, NGF, the wedge mask and the multista
   layout. Their margins (5.9 and 2.8 z) beat all 28 null tomograms (max 1.4 z), and the learned channel picks
   the same positions, but their 3D match is weak, so they are not claimed.
 - ts_005 and ts_010 have two plausible depths about 15 medium voxels apart; the in-plane position is solid.
+  Forcing boxes to sit inside the volume did not resolve it and made the benchmark worse, so they stay *uncertain*.
 - Rigid and affine-scale only; no non-rigid distortion.
 - The cross-reconstruction figures are consistency, not distance to ground truth. The benchmark supplies true
   error, but on synthetic tomograms derived from the medium volume, which are easier than real high-mag data.

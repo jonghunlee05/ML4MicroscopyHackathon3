@@ -1,3 +1,4 @@
+const fs = require("fs");
 const pptxgen = require("pptxgenjs");
 const React = require("react");
 const ReactDOMServer = require("react-dom/server");
@@ -87,9 +88,10 @@ async function icon(name, color) {
   // 3 pipeline
   pres.addSection({ title: "Method" });
   s = pres.addSlide({ masterName: "Content", sectionTitle: "Method" });
-  s.addText("Search everywhere in 2D, refine in 3D, then check it", { placeholder: "title" });
-  s.addImage({ path: FIG + "pipeline.png", x: 0.75, y: 1.15, w: 8.5, h: 8.5 * 1014 / 2055, objectName: "Pipeline" });
-  s.addNotes("The 2D step uses FFT-based masked normalised cross-correlation, so every position is scored at once and nothing depends on a starting guess. 3D refinement is a 7-parameter Powell optimisation (in-plane angle, two tilts, 3D shift, scale) of z(NCC) + z(NGF). Every result is restarted from perturbed starts to measure stability.");
+  s.addText("2D finds where on the floor plan; 3D finds the floor", { placeholder: "title" });
+  s.addImage({ path: FIG + "kd/architecture.png", x: 0.5, y: 1.1, w: 9.0, h: 9.0 * 1190 / 2720, objectName: "Architecture" });
+  caption(s, "Flatten both tomograms → FFT search for x, y, angle → slide the box in depth → Powell refines 7 numbers → check and label.", 5.05, { fontSize: 12, align: "center", h: 0.35 });
+  s.addNotes("Analogy: the medium tomogram is a building, each high-mag tomogram one small room. 2D flattens both into top-down pictures and finds where on the floor plan the room is; no floor is chosen there. 3D then holds that spot, slides the box up and down to find the depth, and fine-tunes. The 2D step uses FFT-based masked normalised cross-correlation, so every position is scored at once and nothing depends on a starting guess. 3D refinement is a 7-parameter Powell optimisation (in-plane angle, two tilts, 3D shift, scale) of z(NCC) + z(NGF). Every result is restarted from perturbed starts to measure stability.");
 
   // 4 search
   s = pres.addSlide({ masterName: "Content", sectionTitle: "Method" });
@@ -180,6 +182,17 @@ async function icon(name, color) {
     { x: 5.4, y: 3.35, w: 4.1, h: 1.2, fontSize: 13 });
   s.addNotes("High to low is the product of the two transforms. In the mosaic, membranes run continuously across the pasted box edges: a visual check that needs no ground truth.");
 
+  // 9a the result in 3D (videos)
+  s = pres.addSlide({ masterName: "Content", sectionTitle: "Results" });
+  s.addText("The result in 3D", { placeholder: "title" });
+  s.addMedia({ type: "video", path: FIG + "kd/anim/rotate3d.mp4", cover: "image/png;base64," + fs.readFileSync(FIG + "kd/anim/rotate3d_cover.png").toString("base64"),
+    x: 0.5, y: 1.15, w: 4.4, h: 4.4 * 616 / 1056, objectName: "Rotating 3D view" });
+  s.addMedia({ type: "video", path: FIG + "kd/anim/depth_sweep.mp4", cover: "image/png;base64," + fs.readFileSync(FIG + "kd/anim/depth_sweep_cover.png").toString("base64"),
+    x: 5.1, y: 1.15, w: 4.4, h: 4.4 * 660 / 1040, objectName: "Depth sweep" });
+  T(s, [{ text: "Left: ", options: { bold: true, color: C.text2 } }, { text: "all 14 boxes at their fitted depth and tilt, on the real medium image.", options: { color: C.accent6 } }], { x: 0.5, y: 4.05, w: 4.4, h: 0.75, fontSize: 13 });
+  T(s, [{ text: "Right: ", options: { bold: true, color: C.text2 } }, { text: "sweeping down through ts_003; membranes run straight across the pasted edge at every depth.", options: { color: C.accent6 } }], { x: 5.1, y: 4.05, w: 4.4, h: 0.75, fontSize: 13 });
+  s.addNotes("Both are videos: click to play (or they start in slideshow). The right one is the strongest visual check: if depth or tilt were wrong, membranes would jump at the orange outline as we move through depth. Files: docs/figures/kd/anim/*.mp4 and .gif.");
+
   // 9b low frame
   s = pres.addSlide({ masterName: "Content", sectionTitle: "Results" });
   s.addText("All 14 high-mag tomograms in the low-mag frame", { placeholder: "title" });
@@ -206,9 +219,9 @@ async function icon(name, color) {
   s = pres.addSlide({ masterName: "DarkList", sectionTitle: "Close" });
   s.addText("What we can't claim yet, and what's next", { placeholder: "title" });
   await iconRow(s, "MdHelpOutline", "ts_006 and ts_008 unconfirmed", "Their 2D margins beat every null tomogram, but the 3D NCC is only 0.12 and 0.25.", 0.6, 1.5, 8.2, true);
-  await iconRow(s, "MdLayers", "ts_005 and ts_010: two possible depths", "In-plane position solid; depth flips between ~2–7 and ~18–19 voxels across reconstructions.", 0.6, 2.5, 8.2, true);
+  await iconRow(s, "MdLayers", "ts_005 and ts_010: two possible depths", "Floor-plan position solid; depth ambiguous. Forcing boxes inside the volume made accuracy worse (19/24), so they stay uncertain.", 0.6, 2.5, 8.2, true);
   await iconRow(s, "MdStraighten", "No fiducials", "True error comes from synthetic tomograms, which are easier than real data.", 0.6, 3.5, 8.2, true);
-  T(s, "Next: resolve the two-depth cases · harder benchmark (distortion, dose damage) · spot checks", { x: 0.6, y: 4.65, w: 8.8, h: 0.4, fontSize: 14, color: "B8C2CC" });
+  T(s, "Next: more data on the two-depth cases · harder benchmark (distortion, dose damage) · spot checks", { x: 0.6, y: 4.65, w: 8.8, h: 0.4, fontSize: 14, color: "B8C2CC" });
 
   // backups
   pres.addSection({ title: "Backup" });
@@ -232,16 +245,17 @@ async function icon(name, color) {
     [{ text: "Current (MIND + NGF)", options: { bold: true } }, "8 / 4 / 2", { text: "3.8 nm", options: { bold: true, color: HEX.accent3 } }, "23 / 24", "3.7"],
     ["+ wedge-aware score", "9 / 3 / 2", { text: "92 nm", options: { color: HEX.accent5 } }, "23 / 24", "6.3"],
     ["+ multistart", "9 / 4 / 1", { text: "88 nm", options: { color: HEX.accent5 } }, "23 / 24", "10.6"],
-    ["+ both", "10 / 2 / 2", { text: "89 nm", options: { color: HEX.accent5 } }, "23 / 24", "15.0"]];
+    ["+ both", "10 / 2 / 2", { text: "89 nm", options: { color: HEX.accent5 } }, "23 / 24", "15.0"],
+    ["+ outside penalty (depth)", "10 / 3 / 1", { text: "10 nm", options: { color: HEX.accent5 } }, { text: "19 / 24", options: { color: HEX.accent5 } }, "7.0"]];
   s.addTable(rows, { x: 0.5, y: 1.25, w: 9.0, colW: [2.6, 1.5, 2.1, 1.5, 1.3], fontSize: 13, color: HEX.dk1, fontFace: "Calibri", border: { type: "solid", pt: 0.75, color: "C9CED4" }, rowH: 0.42, objectName: "Variant table" });
-  T(s, "More tomograms pass as reliable, but ts_005 / ts_010 then sit 55–90 nm apart across reconstructions: the depth flips between two solutions. The current pipeline reports that as uncertain, so the options stay off.", { x: 0.5, y: 3.65, w: 9.0, h: 1.1, fontSize: 15, color: C.accent6 });
+  T(s, "Each makes more tomograms pass as reliable, but a reliable one then moves 10–92 nm across reconstructions (ts_005 / ts_010 depth flips). The outside penalty also broke 4 known-answer tests whose true box really overhangs the volume. All stay off.", { x: 0.5, y: 3.95, w: 9.0, h: 1.0, fontSize: 14, color: C.accent6 });
 
   s = pres.addSlide({ masterName: "Content", sectionTitle: "Backup" });
   s.addText("Backup: compute and reproducibility", { placeholder: "title" });
   await iconRow(s, "MdCloudDownload", "Streaming data", "Zenodo archives read on the fly and stopped early: 7.3 GB of 72 GB.", 0.5, 1.3, 8.3);
   await iconRow(s, "MdMemory", "CPU for everything but the CNN", "GitHub Actions and Kaggle; joint fit ~3–5 min per tomogram. CNN: 63 GPU minutes.", 0.5, 2.2, 8.3);
-  await iconRow(s, "MdCode", "One command per step", "Free fit, joint fit, export, medium → low; 14 unit tests (see README).", 0.5, 3.1, 8.3);
-  await iconRow(s, "MdVerified", "Clean-copy check passed", "Fresh clone on GitHub, README install: 14/14 tests pass; ts_003 and ts_012 reproduced to 0.000 nm.", 0.5, 4.0, 8.3);
+  await iconRow(s, "MdCode", "One command per step", "Free fit, joint fit, export, medium → low; 15 unit tests (see README).", 0.5, 3.1, 8.3);
+  await iconRow(s, "MdVerified", "Clean-copy check passed", "Fresh clone on GitHub, README install: 15/15 tests pass; ts_003 and ts_012 reproduced to within 0.01 nm, same labels.", 0.5, 4.0, 8.3);
 
   await pres.writeFile({ fileName: OUT });
   await applyTheme(OUT, THEME);

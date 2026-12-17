@@ -1,3 +1,4 @@
+const fs = require("fs");
 const pptxgen = require("pptxgenjs");
 const React = require("react");
 const ReactDOMServer = require("react-dom/server");
@@ -101,8 +102,8 @@ async function icon(name, color) {
   s.addText("How it works: four steps", { placeholder: "title" });
   const steps = [
     ["MdZoomIn", "Match the scale", "Shrink the zoomed-in image to the same pixel size"],
-    ["MdGridOn", "Try every position", "Slide it over the big image and score every spot"],
-    ["MdTune", "Fine-tune in 3D", "Adjust tilt, depth and size for the best fit"],
+    ["MdGridOn", "Find the spot (2D)", "Flatten both to top-down pictures; score every position"],
+    ["MdLayers", "Find the floor (3D)", "Slide the box up and down, then fine-tune tilt and size"],
     ["MdReplay", "Double-check", "Nudge it and re-fit: does it come back to the same place?"],
   ];
   for (let i = 0; i < steps.length; i++) {
@@ -115,11 +116,11 @@ async function icon(name, color) {
     if (i < steps.length - 1)
       s.addShape(pres.shapes.RIGHT_ARROW, { x: x + 1.95, y: 1.8, w: 0.45, h: 0.3, fill: { color: "D0D5DA" }, line: { type: "none" }, objectName: "Arrow " + (i + 1) });
   }
-  caption(s, "Step 2 checks every position at once, so it never gets stuck on a wrong guess.", 4.5, { align: "center" });
+  caption(s, "Like finding a room in a building: first where on the floor plan, then which floor. Step 2 uses the Fast Fourier Transform to check every position at once, so it never gets stuck on a wrong guess.", 4.35, { align: "center", h: 0.7 });
 
   // 5. search map
   s = pres.addSlide({ masterName: "Content", sectionTitle: "How it works" });
-  s.addText("Step 2: score every position at once", { placeholder: "title" });
+  s.addText("Step 2: score every position at once (FFT)", { placeholder: "title" });
   s.addImage({ path: FIG + "search.png", x: 0.9, y: 1.2, w: 8.2, h: 8.2 * 902 / 1998, objectName: "Score map" });
   caption(s, "One bright spot stands out clearly: that is where tomogram 003 belongs.", 4.95, { align: "center" });
 
@@ -205,11 +206,21 @@ async function icon(name, color) {
   s.addImage({ path: FIG + "seam.png", x: 1.2, y: 1.15, w: 7.6, h: 7.6 * 861 / 1713, objectName: "Mosaic seam" });
   caption(s, "We pasted the sharp image into the blurry one. Structures line up across the join.", 5.0, { align: "center" });
 
+  // 10b. 3D videos
+  s = pres.addSlide({ masterName: "Content", sectionTitle: "Results" });
+  s.addText("See it in 3D", { placeholder: "title" });
+  s.addMedia({ type: "video", path: FIG + "kd/anim/rotate3d.mp4", cover: "image/png;base64," + fs.readFileSync(FIG + "kd/anim/rotate3d_cover.png").toString("base64"),
+    x: 0.5, y: 1.15, w: 4.4, h: 4.4 * 616 / 1056, objectName: "Rotating 3D view" });
+  s.addMedia({ type: "video", path: FIG + "kd/anim/depth_sweep.mp4", cover: "image/png;base64," + fs.readFileSync(FIG + "kd/anim/depth_sweep_cover.png").toString("base64"),
+    x: 5.1, y: 1.15, w: 4.4, h: 4.4 * 660 / 1040, objectName: "Depth sweep" });
+  caption(s, "Left: every zoomed-in tomogram as a box at its depth. Right: moving down through one of them, the sharp and blurry images line up at every depth.", 4.1, { align: "center", h: 0.7 });
+  s.addNotes("Click a video to play it.");
+
   // 11. open questions
   pres.addSection({ title: "What's next" });
   s = pres.addSlide({ masterName: "DarkList", sectionTitle: "What's next" });
   s.addText("What's still open", { placeholder: "title" });
-  const open = [["MdHelpOutline", "2 tomograms (006, 008) not confirmed", "Their best guess fits the layout, but the 3D match is weak."], ["MdStraighten", "Practice images are easier than real ones", "Real data can also bend or get damaged; a harder practice set would test this."], ["MdLayers", "2 tomograms (005, 010) have two possible depths", "Where they sit side to side is clear; how deep is not, so they stay 'uncertain'."], ["MdMemory", "An AI helper was tested", "A small neural network finds the right spots, but adds nothing to our method yet."]];
+  const open = [["MdHelpOutline", "2 tomograms (006, 008) not confirmed", "Their best guess fits the layout, but the 3D match is weak."], ["MdStraighten", "Practice images are easier than real ones", "Real data can also bend or get damaged; a harder practice set would test this."], ["MdLayers", "2 tomograms (005, 010) have two possible depths", "Where they sit side to side is clear; how deep is not. Forcing an answer made the practice tests worse, so they stay 'uncertain'."], ["MdMemory", "An AI helper was tested", "A small neural network finds the right spots, but adds nothing to our method yet."]];
   for (let i = 0; i < open.length; i++) {
     const [ic, h, t] = open[i];
     const y = 1.4 + i * 0.98;
