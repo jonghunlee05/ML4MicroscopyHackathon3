@@ -307,10 +307,12 @@ The aligned MRC volumes (about 2 GB) are not in git; `export_aligned.py` rebuild
 
 ## References
 
+- Bertinetto L et al. (2016). Fully-convolutional Siamese networks for object tracking. *ECCV Workshops*, LNCS 9914:850–865.
 - Haber E, Modersitzki J (2006). Intensity gradient based registration and fusion of multi-modal images. *MICCAI*.
 - Heinrich MP et al. (2012). MIND: Modality independent neighbourhood descriptor for multi-modal deformable registration. *Medical Image Analysis* 16:1423–1435.
 - Liu YT et al. (2022). Isotropic reconstruction for electron tomography with deep learning. *Nature Communications* 13:6482.
 - Padfield D (2012). Masked object registration in the Fourier domain. *IEEE Transactions on Image Processing* 21:2706–2718.
 - Powell MJD (1964). An efficient method for finding the minimum of a function of several variables without calculating derivatives. *The Computer Journal* 7:155–162.
+- Sato Y et al. (1998). Three-dimensional multi-scale line filter for segmentation and visualization of curvilinear structures in medical images. *Medical Image Analysis* 2:143–168.
 
 Data: Zenodo community vcc01 (CC-BY-4.0). Starter code and `example.ipynb` from the challenge organisers.
