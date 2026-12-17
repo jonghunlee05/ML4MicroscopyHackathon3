@@ -1,5 +1,7 @@
 # Multiscale Registration for Electron Tomograms
 
+**Jonghun Lee, Dithik Ilapperuma, Alexander Bluff**
+
 *ML4Microscopy Hackathon 3, challenge 1.6 (Rosalind Franklin Institute).*
 
 ## Abstract

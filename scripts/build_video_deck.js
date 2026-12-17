@@ -64,7 +64,7 @@ const size = (f) => { const b = fs.readFileSync(f); return [b.readUInt32BE(16), 
   // 1
   let s = pres.addSlide({ masterName: "Title" });
   s.addText("Multiscale Registration for Electron Tomograms", { placeholder: "title" });
-  s.addText("ML4Microscopy Hackathon 3, challenge 1.6\n[your name]\ngithub.com/jonghunlee05/ML4MicroscopyHackathon3", { placeholder: "body" });
+  s.addText("ML4Microscopy Hackathon 3, challenge 1.6\nJonghun Lee, Dithik Ilapperuma, Alexander Bluff\ngithub.com/jonghunlee05/ML4MicroscopyHackathon3", { placeholder: "body" });
   notes(s);
 
   // 2

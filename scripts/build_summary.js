@@ -54,7 +54,7 @@ const doc = new Document({
     properties: { page: { size: { width: 11906, height: 16838 }, margin: { top: 1080, bottom: 1080, left: 1080, right: 1080 } } },
     children: [
       new Paragraph({ heading: HeadingLevel.TITLE, children: [t("Multiscale Registration for Electron Tomograms")] }),
-      p([t("ML4Microscopy Hackathon 3 · Challenge 1.6 · Team: [your name] · Code: ", { color: "5C5C5C" }),
+      p([t("ML4Microscopy Hackathon 3 · Challenge 1.6 · Team: Jonghun Lee, Dithik Ilapperuma, Alexander Bluff · Code: ", { color: "5C5C5C" }),
         new ExternalHyperlink({ link: URL, children: [t("github.com/jonghunlee05/ML4MicroscopyHackathon3", { style: "Hyperlink" })] })], { spacing: { after: 120 } }),
 
       h("Problem and data"),
