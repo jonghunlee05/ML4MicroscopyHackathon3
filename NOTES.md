@@ -292,7 +292,9 @@ fused 17.7. Every channel finds the reference position for all 12. Slab alone he
   previous final moved to joint_prepatch_*; learned check re-run (adopt-patch.yml, run 50114180571): real 14/14
   agree on all three reconstructions (max 2.45 vox), synthetic 24/24 (max 1.89), nulls 0/28 (min 106 vox), no label
   changes. Final: IsoNet 9/4/1 (raw 11/1/2, deconv 10/3/1); reliable cross-rec 0.4–1.8 nm (median 1.0);
-  benchmark 23/24, reliable max 2.33 nm, labels 22/1/1, nulls 28/28 (NCC ≤ 0.12). 26 tests.
+  benchmark 23/24, reliable max 2.33 nm, labels 22/1/1, nulls 28/28 (NCC ≤ 0.12). 27 tests.
+  Clean-copy on the patch-NCC final (run 50118710772): 27/27 tests, ts_003 / ts_012 reproduced to 0.000 nm, same
+  labels, NCC and learned check (1.72 / 0.97 vox).
   Harder benchmark with patch NCC (results/hard_bench_final, run 50114180571, --no-learned-check): 21/1/2,
   reliable median 1.7 nm but max 5.8 nm (c35_03 5.8, c35_06 4.1 nm: 19/21 reliable within 4 nm; before patch NCC
   19/19 within 3.0 nm). Three cases improved (21 → 6.3, 13.5 → 5.8, 21 → 4.1 nm), c25_06 lost (1.4 → 549 nm) and

@@ -304,8 +304,8 @@ async function icon(name, color) {
   s.addText("Backup: compute and reproducibility", { placeholder: "title" });
   await iconRow(s, "MdCloudDownload", "Streaming data", "Zenodo archives read on the fly and stopped early: 7.3 GB of 72 GB.", 0.5, 1.3, 8.3);
   await iconRow(s, "MdMemory", "CPU for everything but the CNN", "GitHub Actions and Kaggle; joint fit ~3–5 min per tomogram. CNN: 63 GPU minutes.", 0.5, 2.2, 8.3);
-  await iconRow(s, "MdCode", "One command per step", "Free fit, joint fit, export, medium → low; 26 unit tests (see README).", 0.5, 3.1, 8.3);
-  await iconRow(s, "MdVerified", "Clean-copy check passed", "Fresh clone on GitHub, README install: 18/18 tests pass; ts_003 and ts_012 reproduced to within 0.01 nm, same labels and CNN check (final pipeline).", 0.5, 4.0, 8.3);
+  await iconRow(s, "MdCode", "One command per step", "Free fit, joint fit, export, medium → low; 27 unit tests (see README).", 0.5, 3.1, 8.3);
+  await iconRow(s, "MdVerified", "Clean-copy check passed", "Fresh clone on GitHub, README install: 27/27 tests pass; ts_003 and ts_012 reproduced exactly, same labels and CNN check (final pipeline, patch NCC).", 0.5, 4.0, 8.3);
 
   await pres.writeFile({ fileName: OUT });
   await applyTheme(OUT, THEME);

@@ -297,7 +297,7 @@ add(table("Status of each component.", ["Component", "Status", "Notes"],
    ["Learned channel (4.8)", "Done", "Finds all 12 positions held out; no gain in fusion, so not used"],
    ["Learned channel v2, no high-mag training data (7.4)", "Done", "Same spot for all 12, mean margin 23.2 z alone. In the fused score: not adopted (ts_009 moves 53 nm)"],
    ["Learned check in the label (4.10, 7.4)", "Adopted", "Confirms 14/14 real on all reconstructions and 24/24 synthetic, 0/28 null; no label changes"],
-   ["Clean-copy check", "Done", "Fresh clone on GitHub Actions (Python 3.13, README install with torch): 18/18 tests pass; ts_003 and ts_012 reproduced to within 0.01 nm with the same labels and learned check (clean-copy.yml, final pipeline)"],
+   ["Clean-copy check", "Done", "Fresh clone on GitHub Actions (Python 3.13, README install with torch): 27/27 tests pass; ts_003 and ts_012 reproduced exactly (0.000 nm) with the same labels and learned check (clean-copy.yml, final pipeline)"],
    ["Ground-truth benchmark and null test (4.14)", "Done", "22/22 reliable within 2.4 nm of the truth; 28/28 null tomograms unreliable"],
    ["Low-mag frame export (4.13)", "Done", "Medium and 14 high-mag tomograms in the low frame, mosaic"],
    ["3D figures and animations", "Done", "Placement view, orthogonal cuts, rotating view and depth sweep (docs/figures/kd/)"],
@@ -318,7 +318,7 @@ add(P([b("Compute. "), "Everything except the first learned channel runs on CPU,
 add(H1("7. Benchmark results"));
 add(H2("7.1 Synthetic recovery"));
 add(P("On synthetic pairs with known transforms (rotations 37°, 120° and 211° with tilts and shifts), the free pipeline recovers the transform to about 0.1 low-mag voxel (about 0.4 nm at 40 Å). The test suite also checks the constrained fit, the shared-parameter estimate, the export line-up, the occupied-area exclusion, and the MIND and NGF terms, the partial overhang weight and the learned check; all 18 tests pass."));
-add(P([b("Clean-copy check. "), "To confirm that someone else can reproduce the work, the repository was cloned fresh from GitHub and installed into a new Python 3.13 environment. All 18 tests passed (2.5 min) at the time. The documented joint-fit command reproduces the committed placements of ts_003 and ts_012 to within 0.01 nm, with the same labels, NCC (0.423 and 0.407) and learned-check distance (1.73 and 0.97 voxels), on a GitHub Actions CPU runner (clean-copy.yml). The export command writes the transforms and both resampled volumes. The check was run on the final pipeline (overhang at half weight, learned check in the label)."]));
+add(P([b("Clean-copy check. "), "To confirm that someone else can reproduce the work, the repository was cloned fresh from GitHub and installed into a new Python 3.13 environment. All 27 tests pass (2.7 min). The documented joint-fit command reproduces the committed placements of ts_003 and ts_012 exactly (0.000 nm), with the same labels, NCC (0.423 and 0.407) and learned-check distance (1.72 and 0.97 voxels), on a GitHub Actions CPU runner (clean-copy.yml). The export command writes the transforms and both resampled volumes. The check was run on the final pipeline (patch-robust NCC, overhang at half weight, learned check in the label; run 50118710772)."]));
 add(H2("7.2 Effect of each idea"));
 add(table("Outcome on the 14 high-mag tomograms by method version.", ["Version", "Result", "Comment"],
   [["Free fit (each tomogram alone)", "7 confident, 3 unstable, 4 wrong angle", "Wrong fits had angles of 82–303° and NCC ≤ 0.27"],

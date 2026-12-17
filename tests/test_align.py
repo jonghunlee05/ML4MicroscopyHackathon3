@@ -331,3 +331,12 @@ def test_patch_check_agrees_for_identical_volumes():
     assert apply_patch_check("reliable", ag) == "reliable"
     assert apply_patch_check("reliable", {"disagreement_nm": 9.0}) == "uncertain"
     assert apply_patch_check("uncertain", {"disagreement_nm": 0.0}) == "uncertain"
+
+
+def test_uncertainty_label_rule():
+    from hackathon_alignment.uncertainty import apply_uncertainty_check
+
+    assert apply_uncertainty_check("reliable", 3.0) == "reliable"
+    assert apply_uncertainty_check("reliable", 5.0) == "uncertain"
+    assert apply_uncertainty_check("reliable", float("inf")) == "uncertain"
+    assert apply_uncertainty_check("unreliable", 1.0) == "unreliable"
