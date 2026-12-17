@@ -1,72 +1,72 @@
 [
   {
-    "time": "0:00-0:06",
+    "time": "0:00-0:05",
     "show": "Title slide.",
-    "say": "This is our entry for challenge 1.6, multiscale registration of electron tomograms."
+    "say": "This is challenge 1.6: multiscale registration of electron tomograms."
   },
   {
-    "time": "0:06-0:20",
+    "time": "0:05-0:18",
     "show": "Required outputs table.",
-    "say": "The challenge asks for three outputs: automated registration, aligned 2D images and 3D volumes, and a quantitative assessment of accuracy and reliability. Each later slide is marked with the one it shows."
+    "say": "The challenge asks for three outputs: automated registration, aligned images and volumes, and an assessment of accuracy and reliability. We deliver all three."
   },
   {
-    "time": "0:20-0:34",
+    "time": "0:18-0:29",
     "show": "Data figure: the red box, then panel (c).",
-    "say": "We have one medium-magnification tomogram, four and a half micrometres across, and fourteen high-magnification tomograms with about four times the detail. For each we need its 3D position, rotation, scale and depth."
+    "say": "We have one medium-magnification tomogram and fourteen high-magnification ones. For each, we need its position, rotation, scale and depth."
   },
   {
-    "time": "0:34-0:53",
+    "time": "0:29-0:41",
     "show": "Architecture: eight boxes, each with real data and its equation.",
-    "say": "Each box of the architecture shows what the step sees on real data, and the equation it computes. The top row finds where on the medium image; the bottom row finds depth, tilt and scale, then decides how much to trust each answer."
+    "say": "Each box shows one step on real data, with its equation. The top row works in 2D, the bottom row in 3D."
   },
   {
-    "time": "0:53-1:18",
+    "time": "0:41-1:00",
     "show": "Top row of the architecture: input, prepare, 2D search, shared geometry.",
-    "say": "In 2D, we resample the high-mag tomogram to forty angstrom and project both through the specimen. We compute three evidence maps: intensity, a membrane filter and MIND. A masked normalised cross-correlation, computed with the FFT, scores every position at once, and the fused score has a single clear peak. All fourteen share one fitted rotation and scale."
+    "say": "We resample and project both tomograms and build three evidence maps. An FFT correlation scores every position at once, and the fused score has one clear peak. All fourteen share one rotation and scale."
   },
   {
-    "time": "1:18-1:41",
+    "time": "1:00-1:20",
     "show": "Bottom row: learned check, 3D refinement, label, output.",
-    "say": "In 3D, we sweep the depth and refine seven parameters to maximise J: half patch-weighted correlation and half normalised gradient fields. A placement is reliable only if the match is strong, the 2D peak clearly beats the runner-up, four restarts agree within four nanometres, and a CNN trained without high-mag data agrees."
+    "say": "In 3D, we sweep the depth and refine seven parameters with patch-weighted correlation and gradient fields. A placement is reliable only if the match is strong, the peak is unique, restarts agree, and an independent CNN agrees."
   },
   {
-    "time": "1:41-1:51",
+    "time": "1:20-1:27",
     "show": "Output 1: footprint map.",
-    "say": "Output one, automated registration: nine placements are reliable, four uncertain, mostly in depth, and one unreliable, all found with no manual input."
+    "say": "Output one: all fourteen placed automatically. Nine reliable, four uncertain, one unreliable."
   },
   {
-    "time": "1:51-1:58",
+    "time": "1:27-1:35",
     "show": "Output 2: aligned 2D image.",
-    "say": "Output two: the high-mag tomogram resampled into the medium frame. Membranes continue straight across the pasted edge."
+    "say": "Output two: the high-mag tomogram resampled into the medium frame. Membranes continue across the edge."
   },
   {
-    "time": "1:58-2:08",
+    "time": "1:35-1:42",
     "show": "Output 2: rotating 3D view (plays automatically).",
-    "say": "In 3D, every tomogram becomes a box in the medium specimen slab, and we export the aligned volumes and a mosaic."
+    "say": "Every tomogram becomes a box in the medium specimen."
   },
   {
-    "time": "2:08-2:18",
+    "time": "1:42-1:51",
     "show": "Output 2: depth sweep video through ts_003 (plays automatically).",
-    "say": "Sweeping down through one placement, the high-mag tomogram appears at the fitted depth and its membranes join those of the medium tomogram."
+    "say": "Sweeping down, the high-mag tomogram appears at the fitted depth."
   },
   {
-    "time": "2:18-2:24",
+    "time": "1:51-1:56",
     "show": "Output 2: orthogonal cuts.",
-    "say": "Three orthogonal cuts confirm the alignment in depth as well as in plane."
+    "say": "Orthogonal cuts confirm the alignment in depth too."
   },
   {
-    "time": "2:24-2:41",
+    "time": "1:56-2:10",
     "show": "Output 3: benchmark figure.",
-    "say": "Output three, accuracy: on synthetic tomograms with a known pose, twenty-three of twenty-four land within one medium voxel, and all twenty-eight that cannot match are labelled unreliable. With warping added, the worst reliable error is five point eight nanometres."
+    "say": "Output three: on synthetic data with a known answer, twenty-three of twenty-four land within one medium voxel, and all twenty-eight impossible cases are flagged unreliable."
   },
   {
-    "time": "2:41-2:50",
+    "time": "2:10-2:17",
     "show": "Output 3: cross-reconstruction figure.",
-    "say": "And reliability: on independently processed reconstructions, reliable placements move only zero point four to one point eight nanometres."
+    "say": "On independently processed reconstructions, reliable placements move less than two nanometres."
   },
   {
-    "time": "2:50-2:59",
+    "time": "2:17-2:27",
     "show": "Summary slide.",
-    "say": "The main limits are depth and non-rigid warping. Everything runs on CPU and is reproducible from the public repository. Thank you."
+    "say": "The main limits are depth and warping. Everything runs on CPU, and the code is public. Thank you."
   }
 ]
