@@ -410,8 +410,8 @@ add(...table("Changes tested against rules fixed beforehand: reliable ≤ 4 nm a
    ["Depth round: 3D MIND", "8 / 5 / 1", "51 nm", "23 / 24", "dropped"],
    [[b("Depth round: patch-robust NCC")], [b("9 / 4 / 1")], [b("1.8 nm")], [b("23 / 24")], [b("kept (final)")]]],
   [0.3, 0.17, 0.2, 0.15, 0.18], [undefined, RED, RED, GREEN, RED, RED, RED, GREEN, RED, RED, RED, RED, GREEN]));
-add(...figPair(K + "hard_benchmark.png", 1698, 760, 3.7, K + "learned_check.png", 1659, 887, 3.1,
-  "Left: harder synthetic tests (warped up to 3 voxels, dose-blurred, depth 0–12): every reliable one is within 3.0 nm; the four placed 13–29 nm off are labelled uncertain. Right: a learned channel trained with no high-mag data finds the same spot for all 12; it now confirms every reliable label."));
+add(...figPair(K + "hard_benchmark.png", 1793, 760, 3.7, K + "learned_check.png", 1659, 887, 3.1,
+  "Left: harder synthetic tests (warped up to 3 voxels, dose-blurred, depth 0–12): 19 of 21 reliable are within 4 nm, the worst 5.8 nm, so under warping the label can be optimistic; two lost cases are labelled unreliable. Right: a learned channel trained with no high-mag data finds the same spot for all 12; it now confirms every reliable label."));
 
 
 const doc = new Document({

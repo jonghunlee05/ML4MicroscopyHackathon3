@@ -216,14 +216,14 @@ async function icon(name, color) {
 
   // 9d harder benchmark
   s = pres.addSlide({ masterName: "Content", sectionTitle: "Results" });
-  s.addText("Harder known answers: still no wrong \u201creliable\u201d", { placeholder: "title" });
-  s.addImage({ path: FIG + "kd/hard_benchmark.png", x: 0.5, y: 1.15, w: 5.6, h: 5.6 * 760 / 1698, objectName: "Hard benchmark figure" });
-  [["19 / 19", "labelled reliable are within 3.0 nm of the truth", C.accent3], ["4 / 4", "placed 13–29 nm off are labelled uncertain", C.accent4]].forEach(([n, t, col], k) => {
+  s.addText("Harder known answers: warping costs precision", { placeholder: "title" });
+  s.addImage({ path: FIG + "kd/hard_benchmark.png", x: 0.5, y: 1.15, w: 5.6, h: 5.6 * 760 / 1793, objectName: "Hard benchmark figure" });
+  [["19 / 21", "labelled reliable are within 4 nm of the truth", C.accent3], ["5.8 nm", "worst reliable: under warping the label can be ~1.5 voxels optimistic", C.accent4]].forEach(([n, t, col], k) => {
     T(s, n, { x: 6.4, y: 1.3 + k * 1.35, w: 3.1, h: 0.6, fontSize: 30, bold: true, color: col, fontFace: THEME.headFontFace });
     T(s, t, { x: 6.4, y: 1.9 + k * 1.35, w: 3.1, h: 0.6, fontSize: 13, color: C.accent6 });
   });
   T(s, "24 more synthetic tomograms: warped (up to 3 voxels), dose-blurred, and shallow (depth 0–12, where the real uncertain ones sit).", { x: 0.5, y: 3.85, w: 9.0, h: 0.7, fontSize: 14, color: C.text2 });
-  s.addNotes("make_benchmark.py --distort 3 --dose 1.5 --z-range 0 12 --seed 2. Smooth displacement field, Gaussian blur plus a 15 percent contrast drift. Run with the pipeline before the overhang term. The fifth uncertain one is actually right (0.8 nm) but its restarts spread; that is the conservative direction.");
+  s.addNotes("make_benchmark.py --distort 3 --dose 1.5 --z-range 0 12 --seed 2. Smooth displacement field, Gaussian blur plus a 15 percent contrast drift. Final pipeline (patch NCC). Before patch NCC: 19 reliable all within 3.0 nm, 5 uncertain. Patch NCC places three hard cases much better (21 to 6.3, 13.5 to 5.8, 21 to 4.1 nm) but labels two of them reliable, and loses one (1.4 to 549 nm, flagged unreliable). Kept because it is clearly better on real data; a patch-agreement label check is being tested.");
 
   // 9e depth posterior
   s = pres.addSlide({ masterName: "Content", sectionTitle: "Results" });

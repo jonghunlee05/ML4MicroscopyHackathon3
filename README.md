@@ -44,8 +44,9 @@ Every placement gets a reliability label and an accuracy estimate.
   placement (its own best 2D peak within 4 medium voxels), or the label drops to *uncertain*. It confirms all
   14 placements on all three reconstructions and all 24 synthetic ones, and confirms none of the 28 null
   tomograms, so no label changes here; it guards against placements with no real match.
-- **Harder benchmark:** 24 more synthetic tomograms with smooth warping, dose blur and shallow depths. All 19
-  labelled *reliable* are within 3.0 nm of the truth; the 4 placed 13–29 nm off are all labelled *uncertain*.
+- **Harder benchmark:** 24 more synthetic tomograms with smooth warping, dose blur and shallow depths. 19 of
+  the 21 labelled *reliable* are within 4 nm of the truth, but two are 4.1 and 5.8 nm off: under warping the
+  *reliable* label can be off by up to ~1.5 voxels (see Limits).
 - Pasting the placed tomograms into the medium-mag volume gives a seamless mosaic: membranes run continuously
   across the edges (`results/joint_final_isonet/aligned/mosaic_preview.png`).
 
@@ -194,9 +195,14 @@ the real ones: apart from the one failure, none shows the restart spread of the 
 **Harder benchmark** (`make_benchmark.py --distort 3 --dose 1.5 --z-range 0 12 --prefix hard`). To probe the
 cases that are uncertain on the real data, 24 more synthetic tomograms add a smooth displacement field (up to
 3 voxels), a dose-like blur with ±15% contrast drift, and shallow depths (z 0–12, where the real uncertain ones
-sit). Run with the pipeline before the partial penalty was adopted: 19 are labelled *reliable*, all within
-3.0 nm of the truth (median 1.3 nm). The 5 others are labelled *uncertain*; 4 of them are 13–29 nm off. So
-the labels stayed honest: no badly placed tomogram was called reliable.
+sit). With the final pipeline (patch NCC; results/hard_bench_final) 21 are labelled *reliable*, median 1.7 nm
+from the truth, 19 of them within 4 nm; two are 4.1 and 5.8 nm off. One is *uncertain* (6.3 nm) and two are lost
+(65 and 549 nm) and labelled *unreliable*. Before patch NCC the same set gave 19 *reliable*, all within 3.0 nm,
+and 5 *uncertain* (4 of them 13–29 nm off). Patch NCC places three of those hard cases much better (21 → 6.3,
+13.5 → 5.8, 21 → 4.1 nm) but labels two of them *reliable*, and loses one case that was right (1.4 → 549 nm):
+smaller patches follow local warping more than the whole-box score does. Patch NCC is kept because it is
+clearly better on the real data and the standard benchmark; a patch-agreement check that could catch these
+cases is being tested (`scripts/patch_check.py`, `.github/workflows/patch-check.yml`, not in the pipeline).
 
 ![hard benchmark](docs/figures/kd/hard_benchmark.png)
 
@@ -412,7 +418,8 @@ line-up, the occupied-area exclusion, MIND, NGF, the wedge mask, the multistart,
   is not claimed.
 - ts_002, ts_005 and ts_010 have a solid in-plane position but a broad depth: restarts spread 4.3–25.5 nm and
   the reconstructions disagree by 5.9–10.6 nm, so they stay *uncertain*.
-- Rigid and affine-scale only; no non-rigid distortion.
+- Rigid and affine-scale only; no non-rigid distortion. On the harder (warped) benchmark two of 21 *reliable*
+  placements are 4.1 and 5.8 nm off, so under warping *reliable* can be off by up to ~1.5 medium voxels.
 - The cross-reconstruction figures are consistency, not distance to ground truth. The benchmark supplies true
   error, but on synthetic tomograms derived from the medium volume, which are easier than real high-mag data.
 

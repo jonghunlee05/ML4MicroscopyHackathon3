@@ -38,17 +38,19 @@ def main():
         ax.scatter(x, g.true_error_nm, s=60, color=COL[lab], edgecolor="white", lw=1.2, zorder=3,
                    label=f"{lab} ({len(g)})")
     ax.set_yscale("log")
-    ax.set_ylim(0.3, 60)
+    ax.set_ylim(0.3, max(60.0, 1.6 * float(d.true_error_nm.max())))
     ax.set_xlim(-0.5, len(levels) - 0.5)
     ax.set_xticks(range(len(levels)), [f"true-pose NCC {v:.2f}" for v in levels], fontsize=10, color=INK2)
     ax.set_ylabel("true error, worst corner (nm, log)", fontsize=10, color=INK2)
     rel = d[d.reliability == "reliable"].true_error_nm
-    ax.set_title(f"Harder synthetic tests (warped, blurred, shallow): all {len(rel)} labelled reliable "
-                 f"are within {rel.max():.1f} nm", loc="left", fontsize=11.5, color=INK)
+    n4 = int((rel <= 4).sum())
+    head = (f"all {len(rel)} labelled reliable are within {rel.max():.1f} nm" if n4 == len(rel) else
+            f"{n4} of {len(rel)} labelled reliable within 4 nm (worst {rel.max():.1f} nm)")
+    ax.set_title(f"Harder synthetic tests (warped, blurred, shallow): {head}", loc="left", fontsize=11.5, color=INK)
     ax.grid(axis="y", color=GRID)
     for sp in ("top", "right"):
         ax.spines[sp].set_visible(False)
-    ax.legend(frameon=False, fontsize=10, loc="upper right")
+    ax.legend(frameon=False, fontsize=10, loc="upper left")
     fig.tight_layout()
     Path(a.out).parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(a.out, dpi=200, bbox_inches="tight")
