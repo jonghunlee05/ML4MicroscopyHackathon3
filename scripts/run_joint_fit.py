@@ -87,6 +87,12 @@ def main() -> None:
     p.add_argument("--starts", type=int, default=6, help="starts per candidate with --optimizer multistart")
     p.add_argument("--outside-penalty", action="store_true",
                    help="count the part of the box outside the medium volume as no match in the 3D score")
+    p.add_argument("--outside-weight", type=float, default=None,
+                   help="partial outside penalty: weight in (0, 1] for the part outside (overrides --outside-penalty)")
+    p.add_argument("--profile-weight", type=float, default=0.0,
+                   help="add this weight x z(depth-profile agreement) to the 3D objective")
+    p.add_argument("--affine-polish", type=float, default=0.0,
+                   help="final refinement also fits 2 stretches and 3 shears within +- this many %%")
     p.add_argument("--reference", help="results.json of another run (e.g. the IsoNet joint fit) to compare positions with")
     args = p.parse_args()
     if args.ngf_weight is None:
@@ -126,7 +132,9 @@ def main() -> None:
                                         channels=args.channels, ngf_weight=args.ngf_weight,
                                         wedge_tilt=args.wedge_tilt,
                                         n_starts=args.starts if args.optimizer == "multistart" else 1,
-                                        outside_penalty=args.outside_penalty,
+                                        outside_penalty=(args.outside_weight if args.outside_weight is not None
+                                                         else args.outside_penalty),
+                                        profile_weight=args.profile_weight, affine_polish=args.affine_polish,
                                         restart_continuation=args.optimizer == "multistart")
         d = res.to_dict()
         d["candidate_margin"] = d["extra"]["candidate_margin"]

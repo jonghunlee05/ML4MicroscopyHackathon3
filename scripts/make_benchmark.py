@@ -15,6 +15,11 @@ There is no ground truth for the real tomograms, so this script makes two test s
    truth.json holds the true matrices; run_joint_fit.py --reference truth.json then reports
    the true error (vs_reference_nm).
 
+   Harder variant (--distort, --dose, a shallow --z-range): each synthetic tomogram is also bent
+   by a smooth random displacement field (up to --distort high-mag voxels), loses fine detail and
+   local contrast like radiation damage (Gaussian blur up to --dose voxels, +-15% smooth contrast
+   field), and can sit at the top of the volume, so the box overhangs it like the real uncertain ones.
+
 2. Null tomograms that cannot match anywhere: every real high-mag tomogram mirrored in x,
    and rotated by 90 deg in-plane (the joint fit only searches +-3 deg around the shared
    angle and does not mirror). Their margins and labels give the false-match rate.
@@ -80,6 +85,9 @@ def main() -> None:
                    help="NCC at the true pose, one difficulty level each (real placements: 0.34-0.49)")
     p.add_argument("--z-range", type=float, nargs=2, default=[3.0, 25.0],
                    help="medium-mag z of the synthetic centres (real placements: 2-26)")
+    p.add_argument("--distort", type=float, default=0.0, help="max smooth displacement, high-mag voxels (harder set)")
+    p.add_argument("--dose", type=float, default=0.0, help="max extra blur sigma, high-mag voxels (harder set)")
+    p.add_argument("--prefix", default="bench", help="name prefix of the synthetic tomograms")
     p.add_argument("--no-null", action="store_true")
     p.add_argument("--shard", type=int, default=0)
     p.add_argument("--nshards", type=int, default=1)
@@ -99,7 +107,7 @@ def main() -> None:
     for lev in args.target_ncc:
         for k in range(args.n_pos):
             items.append({
-                "name": f"bench_c{round(lev * 100):02d}_{k:02d}", "kind": "synthetic", "level": lev,
+                "name": f"{args.prefix}_c{round(lev * 100):02d}_{k:02d}", "kind": "synthetic", "level": lev,
                 "angle": prior["angle"] + rng.normal(0, prior["angle_sd"]),
                 "tilt_y": prior["tilt_y"] + rng.normal(0, prior["tilt_y_sd"]),
                 "tilt_x": prior["tilt_x"] + rng.normal(0, prior["tilt_x_sd"]),
@@ -132,9 +140,30 @@ def main() -> None:
             M = homogeneous(A, t - A @ c_t) @ np.diag([s, s, s, 1.0])  # same convention as the fit
             base = affine_transform(src, M[:3, :3], offset=M[:3, 3], output_shape=HIGH_SHAPE, order=1,
                                     cval=float(src.mean()))
+            damage = {}
+            if args.distort > 0:  # smooth bending, zero on average so the rigid truth still holds
+                from scipy.ndimage import map_coordinates
+
+                amp = r.uniform(0.5, 1.0) * args.distort
+                disp = []
+                for _ in range(3):
+                    d = gaussian_filter(r.standard_normal(HIGH_SHAPE).astype(np.float32), 30.0)
+                    d -= d.mean()
+                    disp.append(d * (amp / (np.abs(d).max() + 1e-9)))
+                grid = np.indices(HIGH_SHAPE, dtype=np.float32)
+                base = map_coordinates(base, [g + dd for g, dd in zip(grid, disp)], order=1, mode="nearest")
+                damage["distort_vox"] = float(amp)
+            if args.dose > 0:  # radiation damage: fine detail lost, contrast varies smoothly
+                sig = r.uniform(0.3, 1.0) * args.dose
+                base = gaussian_filter(base, sig)
+                fld = gaussian_filter(r.standard_normal(HIGH_SHAPE).astype(np.float32), 40.0)
+                base = base * (1 + 0.15 * fld / (np.abs(fld).max() + 1e-9))
+                damage["dose_sigma_vox"] = float(sig)
             noise = lambda sig: standardize(gaussian_filter(r.standard_normal(HIGH_SHAPE).astype(np.float32), sig))  # noqa: E731
             lf = standardize(noise(1.0 / s) + noise(3.0 / s))  # 1 and 3 medium voxels
             fine = noise(0.8)
+            if "dose_sigma_vox" in damage:
+                fine = standardize(gaussian_filter(fine, damage["dose_sigma_vox"]))
             b = standardize(base)
 
             def make(lam: float) -> tuple[np.ndarray, float]:
@@ -152,7 +181,8 @@ def main() -> None:
             it["noise"] = (lo_l + hi_l) / 2
             write_mrc(out / "tomograms" / f"{it['name']}.mrc", vol, V_HIGH)
             truth[it["name"]] = {"matrix": M.tolist(), "reliability": "truth", "level": it["level"],
-                                 "true_ncc": true_ncc, "noise": it["noise"], **{k: it[k] for k in ("angle", "tilt_y", "tilt_x", "rel_scale", "center")}}
+                                 "true_ncc": true_ncc, "noise": it["noise"], **damage,
+                                 **{k: it[k] for k in ("angle", "tilt_y", "tilt_x", "rel_scale", "center")}}
             print(f"{it['name']}: centre {np.round(t, 1).tolist()} angle {it['angle']:.2f} "
                   f"noise {it['noise']:.2f} true NCC {true_ncc:.3f}", flush=True)
         else:

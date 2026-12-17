@@ -27,6 +27,10 @@ VARIANTS = {  # name: (folder pattern with {set}, benchmark folder(s))
     "+ multistart": ("results/v2_multistart_{set}", "results/v2_multistart_bench"),
     "+ wedge + multistart": ("results/v2_wedge_multistart_{set}", "results/v2_wedge_multistart_bench"),
     "+ outside penalty": ("results/v3_outside_{set}", "results/v3_outside_bench/shard*"),
+    "+ depth profile 0.5": ("results/improvements/profile_{set}", "results/improvements/profile_bench/shard*"),
+    "+ partial outside 0.25": ("results/improvements/partial25_{set}", "results/improvements/partial25_bench/shard*"),
+    "+ partial outside 0.5": ("results/improvements/partial50_{set}", "results/improvements/partial50_bench/shard*"),
+    "+ affine polish 2%": ("results/improvements/affine_{set}", "results/improvements/affine_bench/shard*"),
 }
 
 
@@ -48,6 +52,9 @@ def main() -> None:
 
     rows, per_tomo = [], []
     for vname, (pat, bench) in VARIANTS.items():
+        if not all((Path(pat.format(set=s)) / "results.json").exists() for s in ("isonet", "raw", "deconv")):
+            print(f"skipping {vname}: results missing")
+            continue
         iso, raw, dec = (load(pat.format(set=s)) for s in ("isonet", "raw", "deconv"))
         labels = pd.Series({k: v["reliability"] for k, v in iso.items()})
         cross, stab = {}, {}

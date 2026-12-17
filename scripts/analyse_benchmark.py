@@ -29,7 +29,7 @@ def load(runs: list[str]) -> pd.DataFrame:
         for name, r in res.items():
             t = truth.get(name, {})
             rows.append({
-                "name": name, "kind": "synthetic" if name.startswith("bench_") else "null",
+                "name": name, "kind": "synthetic" if name.startswith(("bench_", "hard_")) else "null",
                 "target_ncc": t.get("level"), "true_ncc": t.get("true_ncc"),
                 "reliability": r["reliability"], "ncc": r["ncc"], "margin_z": r["extra"]["candidate_margin"],
                 "stability_nm": r.get("stability_median_nm"), "true_error_nm": r.get("vs_reference_nm"),
