@@ -7,10 +7,14 @@
 #   affine    --affine-polish 2      +-2% stretch / shear after the rigid+scale fit
 # plus a harder benchmark (smooth distortion, dose blur, shallow 0-12) with the current pipeline,
 # the learned channel trained on medium-vs-medium pairs only, and a report job (depth posterior,
-# layout, comparison, adoption rule) that uploads morning_report.md. Manual start only.
+# layout, comparison, adoption rule) that uploads morning_report.md. Starts on a push to justin
+# that changes .github/improvements.trigger, or manually.
 name: improvements
 
 on:
+  push:
+    branches: [justin]
+    paths: [".github/improvements.trigger"]
   workflow_dispatch:
 
 permissions:
