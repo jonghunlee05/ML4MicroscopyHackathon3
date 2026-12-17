@@ -1,0 +1,17 @@
+# Video script (~2 min 50 s)
+
+381 words, about 2 min 40 s at a calm 140 words per minute. Slides: `docs/video_deck.pptx` (the same text is in each slide's speaker notes).
+
+How to record: open the deck in PowerPoint, Slide Show → Record (or QuickTime screen recording with your microphone), and read one block per slide.
+
+| # | time | on screen | say |
+|---|---|---|---|
+| 1 | 0:00-0:15 | Title slide with the footprint map. | This is our entry for challenge 1.6, multiscale registration of electron tomograms. We built a fully automatic pipeline that finds where each zoomed-in tomogram sits inside a lower-magnification one, and tells you how much to trust each answer. |
+| 2 | 0:15-0:40 | Zoom figure. Point at the orange square, then at the high-zoom panel on the right. | On the left is the medium-magnification tomogram, four and a half micrometres across. On the right is a high-magnification tomogram of the orange square: about four times the detail, but only point six micrometres wide. We have fourteen of these. For each one we need its position, rotation, scale and depth in 3D, even though contrast, noise and missing-wedge artefacts differ between the two. |
+| 3 | 0:40-1:20 | Architecture diagram. Move the cursor left to right: 2D box, shared geometry, 3D box, label, then the purple ML box. | The pipeline has two stages. First 2D: we shrink each high-mag tomogram to the medium pixel size, flatten both into top-down images, and an FFT search scores every position and angle at once, on three views: brightness, a membrane filter and MIND texture descriptors. All fourteen come from one session, so they share one fitted rotation and scale. Then 3D: we sweep the depth and fine-tune seven parameters, using patch-wise correlation plus edge-direction agreement. Finally every result gets a label. The match must be strong, the position unique, four restarts must agree, and a small CNN, trained without any high-mag data, must independently point to the same spot. |
+| 4 | 1:20-1:45 | 3D placement figure and the 9 / 4 / 1 counts. | The result: nine tomograms placed reliably, four placed with an uncertain depth, and one we refuse to claim. Each placement is a four-by-four transform, and we export aligned 3D volumes, a mosaic, and the whole chain into the low-magnification tomogram as well. |
+| 5 | 1:45-2:15 | Benchmark figure, then the three numbers at the bottom, left to right. | How do we know it is right? Three tests. Synthetic tomograms with a known answer: twenty-three of twenty-four land within one medium voxel, four nanometres. Twenty-eight tomograms that cannot match, mirrored or rotated: all twenty-eight are labelled unreliable. And rerunning everything on independently processed reconstructions, the reliable placements move by only zero point four to one point eight nanometres. |
+| 6 | 2:15-2:40 | Harder-benchmark figure and the three bullets. | We are honest about the limits. With warping and dose damage added, two of twenty-one reliable placements drift four to six nanometres, and depth is the weakest axis. We tested three ways to catch this, against rules we fixed in advance. None passed, so none were adopted. |
+| 7 | 2:40-2:50 | Closing slide with the repository link. | Everything runs on CPU and is reproducible from the public repository, where the README has the full method and results. Thanks for watching. |
+
+Optional: cut in `docs/figures/kd/anim/rotate3d.mp4` (the placed boxes rotating in 3D) for 5 seconds on slide 4.
