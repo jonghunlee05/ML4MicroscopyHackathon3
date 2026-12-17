@@ -112,6 +112,8 @@ def main() -> None:
     v.add_argument("--spectral-match", action="store_true",
                    help="physics forward model: filter the template with the fitted medium transfer (blur, missing wedge)")
     v.add_argument("--mind3d-weight", type=float, default=0.0, help="add w z_MIND3D to the 3D objective")
+    v.add_argument("--membrane3d-weight", type=float, default=0.0,
+                   help="add w z of the 3D membrane-surface match to the 3D objective (under test)")
     v.add_argument("--specimen", action="store_true",
                    help="template specimen voxels that land on medium non-specimen count as outside")
     v.add_argument("--joint-high-dirs", nargs="*", default=[],
@@ -186,7 +188,7 @@ def main() -> None:
                                         outside_penalty=1.0 if args.outside_penalty else args.outside_weight,
                                         learned_model=learned_model,
                                         restart_continuation=args.optimizer == "multistart",
-                                        spectral_match=args.spectral_match, mind3d_weight=args.mind3d_weight,
+                                        spectral_match=args.spectral_match, mind3d_weight=args.mind3d_weight, membrane3d_weight=args.membrane3d_weight,
                                         specimen=args.specimen, patch=args.patch_ncc, extra_highs=extra_highs)
         d = res.to_dict()
         d["candidate_margin"] = d["extra"]["candidate_margin"]

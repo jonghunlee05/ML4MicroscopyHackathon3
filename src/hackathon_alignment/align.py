@@ -675,6 +675,7 @@ def align_volumes_constrained(
     learned_model=None,
     spectral_match: bool = False,
     mind3d_weight: float = 0.0,
+    membrane3d_weight: float = 0.0,
     specimen: bool = False,
     patch: bool = True,
     extra_highs: Sequence[NDArray] = (),
@@ -730,7 +731,8 @@ def align_volumes_constrained(
     Other depth-bottleneck variants (see depth_ideas; all off in the final pipeline):
     channels may include "slab" (multi-slab 2.5D evidence); spectral_match: filter the template
     with the fitted medium-mag transfer (blur, missing wedge) before the 3D fit; mind3d_weight:
-    add w z_MIND3D to the 3D objective; specimen: template specimen voxels that land on medium
+    add w z_MIND3D to the 3D objective; membrane3d_weight: add w z of the 3D membrane-surface
+    match (depth_ideas.membrane3d; same slot as MIND, so not both); specimen: template specimen voxels that land on medium
     non-specimen count as outside; extra_highs: other
     reconstructions of the same tomogram (same shape), scored at the same pose and averaged
     (joint registration across reconstructions). The reported NCC/NGF stay plain.
@@ -832,14 +834,19 @@ def align_volumes_constrained(
     tmx_levels = [[standardize(bandpass(t_, sm, highpass_sigma)) for sm in smoothing] for t_ in tmpl_extra]
     if W is not None:
         tm_levels = [standardize(wedge_filter(tm, W)) for tm in tm_levels]
-    t_mind = [di.mind3d(tm) for tm in tm_levels] if mind3d_weight > 0 else None
+    if mind3d_weight > 0 and membrane3d_weight > 0:
+        raise ValueError("mind3d_weight and membrane3d_weight share one slot; use one")
+    chan3d = di.membrane3d if membrane3d_weight > 0 else di.mind3d
+    if membrane3d_weight > 0:
+        mind3d_weight = membrane3d_weight
+    t_mind = [chan3d(tm) for tm in tm_levels] if mind3d_weight > 0 else None
     t_spec = [di.specimen_mask(tm) > 0.5 for tm in tm_levels] if specimen else None
     t_grid = [di.patch_grid(tm) for tm in tm_levels] if patch else None
 
     def mk_ext(vol_l, li, A=None, t=None, calibrate=False):
         e = {}
         if t_mind is not None:
-            e["mind"] = (di.mind3d(vol_l), t_mind[li])
+            e["mind"] = (chan3d(vol_l), t_mind[li])
         if t_spec is not None:
             e["spec"] = (di.specimen_mask(vol_l), t_spec[li])
         if t_grid is not None:
@@ -953,7 +960,8 @@ def align_volumes_constrained(
             "inside_fraction": float(np.isfinite(_sample(best["vol"], A, best["t0"] + best["x"][3:6], c, tm_plain.shape)).mean()),
             "ngf_3d": terms["ngf"],
             "spectral_match": transfer,
-            "mind3d_weight": mind3d_weight,
+            "mind3d_weight": mind3d_weight if not membrane3d_weight else 0.0,
+            "membrane3d_weight": membrane3d_weight,
             "specimen": specimen,
             "patch": patch,
             "joint_reconstructions": 1 + len(extra_highs),

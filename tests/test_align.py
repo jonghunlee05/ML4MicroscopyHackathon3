@@ -278,7 +278,7 @@ def test_learned_check_measures_distance_to_placed_box():
     assert chk["agree"] == (chk["dist_vox"] <= chk["tol_vox"])
 
 
-@pytest.mark.parametrize("variant", ["slab", "spectral", "mind3d", "specimen", "patch", "joint"])
+@pytest.mark.parametrize("variant", ["slab", "spectral", "mind3d", "membrane3d", "specimen", "patch", "joint"])
 def test_depth_variants_recover_known_transform(variant):
     """Every depth-bottleneck variant still recovers a known transform on the synthetic pair."""
     from hackathon_alignment.align import align_volumes_constrained
@@ -287,7 +287,8 @@ def test_depth_variants_recover_known_transform(variant):
                                             center_low=(22.0, 95.0, 60.0))
     prior = {"angle": 1.0, "tilt_y": 0.0, "tilt_x": 0.0, "rel_scale": 1.03}
     kw = {"slab": {"channels": ("intensity", "membrane", "mind", "slab")},
-          "spectral": {"spectral_match": True}, "mind3d": {"mind3d_weight": 0.33}, "specimen": {"specimen": True},
+          "spectral": {"spectral_match": True}, "mind3d": {"mind3d_weight": 0.33},
+          "membrane3d": {"membrane3d_weight": 0.33}, "specimen": {"specimen": True},
           "patch": {"patch": True},
           "joint": {"extra_highs": [high + 0.3 * np.random.default_rng(1).standard_normal(high.shape).astype(np.float32)]}}
     kw = {"channels": ("intensity", "membrane", "mind"), "ngf_weight": 0.5} | kw[variant]
@@ -340,3 +341,14 @@ def test_uncertainty_label_rule():
     assert apply_uncertainty_check("reliable", 5.0) == "uncertain"
     assert apply_uncertainty_check("reliable", float("inf")) == "uncertain"
     assert apply_uncertainty_check("unreliable", 1.0) == "unreliable"
+
+
+def test_membrane3d_finds_a_dark_sheet():
+    from scipy.ndimage import gaussian_filter
+
+    from hackathon_alignment.depth_ideas import membrane3d
+
+    v = gaussian_filter(np.random.default_rng(0).standard_normal((30, 40, 40)), 1.0) * 0.1
+    v[15] -= 2.0  # a dark plane at z = 15
+    m = membrane3d(gaussian_filter(v, 0.7))[0]
+    assert m.shape == v.shape and np.argmax(m.mean(axis=(1, 2))) in (14, 15, 16)

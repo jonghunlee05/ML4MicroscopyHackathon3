@@ -325,6 +325,15 @@ fused 17.7. Every channel finds the reference position for all 12. Slab alone he
   cross-rec 0.1–0.4 nm); standard benchmark fine. Bar vs true error correlation ≈ −0.2 (standard and hard).
   Curvature = repeatability, not bias. Report: results/uncertainty/report.md.
 
+## 3D membrane-surface term (approach 2, CPU only; membrane3d.yml) — under test
+- depth_ideas.membrane3d: Hessian sheetness (dark sheet: l1 - max(|l2|,|l3|), sigma 1 and 1.5, scale-normalised),
+  top 8% → mask → blur 1 voxel → standardised; scored as NCC in the 3D objective's MIND slot,
+  `--membrane3d-weight 0.33` (same weight as the 3D MIND test). No deep-learning segmenter (would need a GPU).
+- Local smoke test (IsoNet ts_010): reliable, restart spread 0.68 nm (final: 25.5), but depth 9.6 vs 16–17 in all
+  three final reconstructions (corners 46–49 nm from them). Either a correction or a confident wrong depth.
+- Rules fixed before the run: reliable cross-rec max ≤ 4 nm; ≥ 23/24 standard synthetic within 4 nm; standard
+  reliable max ≤ 2.33 nm; 28/28 null unreliable; harder benchmark: no reliable placement > 4 nm off.
+
 ## Compute notes / gotchas
 - GitHub `workflow_dispatch` needs the workflow on the default branch → we trigger by pushing `.github/*.trigger` files.
 - Zenodo data is cached between runs with `actions/cache` (`zenodo-isonet-v1`).

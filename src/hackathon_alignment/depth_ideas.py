@@ -126,6 +126,34 @@ def mind3d(vol: NDArray, offset: int = 1, sigma: float = 1.0) -> NDArray[np.floa
     return np.stack(out).astype(np.float32)
 
 
+# ------------------------------------------------------------------- 3D membrane surfaces
+
+
+def membrane3d(vol: NDArray, sigmas=(1.0, 1.5), keep: float = 0.08, blur: float = 1.0) -> NDArray[np.float32]:
+    """3D membrane-surface map, shape (1, Z, Y, X), for the "mind" slot of the 3D score.
+
+    Membranes are thin dark sheets: across a sheet the intensity has a minimum (one large
+    positive Hessian eigenvalue l1), along it little curvature (l2, l3 near 0). Sheetness
+    = max(l1 - max(|l2|, |l3|), 0), scale-normalised (sigma^2) and maximised over sigmas. The
+    top `keep` fraction of voxels is the membrane mask; it is blurred by `blur` voxels so the
+    correlation of two masks falls off smoothly with distance (a soft chamfer match), and
+    standardised. Classical filter, CPU only, no training."""
+    from skimage.feature import hessian_matrix, hessian_matrix_eigvals
+
+    v = np.asarray(np.where(np.isfinite(vol), vol, 0.0), np.float32)
+    best = np.zeros(v.shape, np.float32)
+    for sg in sigmas:
+        H = hessian_matrix(v, sigma=sg, order="rc", use_gaussian_derivatives=False)
+        ev = hessian_matrix_eigvals(H)  # descending: ev[0] >= ev[1] >= ev[2]
+        l1 = ev[0]
+        other = np.maximum(np.abs(ev[1]), np.abs(ev[2]))
+        best = np.maximum(best, (sg * sg) * np.clip(l1 - other, 0, None).astype(np.float32))
+    thr = np.quantile(best, 1.0 - keep)
+    m = gaussian_filter((best > thr).astype(np.float32), blur)
+    sd = float(m.std())
+    return ((m - m.mean()) / (sd if sd > 0 else 1.0))[None].astype(np.float32)
+
+
 # ------------------------------------------------------------------- specimen mask
 
 
