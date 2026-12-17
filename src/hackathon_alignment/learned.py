@@ -221,3 +221,42 @@ def learned_score_map(model: PairModel, low2d: NDArray, tmpl2d: NDArray, angles:
             total = total + fftconvolve(fl[ch], t[::-1, ::-1], mode="valid")
         best = total if best is None else np.maximum(best, total)
     return best, radius
+
+
+AGREE_TOL_VOX = 4.0  # learned check: best learned peak within this many low-mag voxels of the placed box
+
+
+def learned_check(model: PairModel, low2d: NDArray, high: NDArray, scale_zyx, prior: dict, flip,
+                  matrix: NDArray, angle_halfwidth: float = 3.0, angle_step: float = 0.5,
+                  highpass_sigma: float = 10.0, tol: float = AGREE_TOL_VOX, device: str = "cpu") -> dict:
+    """Does the learned model, on its own, put this tomogram where the fit did?
+
+    low2d: low-mag projection (channels.project of the fit's slab). The learned map is built with
+    the fit's angles (prior angle +- angle_halfwidth), flip and prior scale; its best peak is
+    compared with the placed box centre (matrix applied to the high-mag centre), in low-mag (y, x).
+    Returns peak, placed centre, distance (voxels), agree (distance <= tol) and the learned margin
+    (z-score gap from the best peak to the best one outside its footprint).
+    """
+    from hackathon_alignment.align import downsample
+    from hackathon_alignment.channels import project, zscore_map
+
+    angles = prior["angle"] + np.arange(-angle_halfwidth, angle_halfwidth + 1e-9, angle_step)
+    t2d = project(downsample(high, np.broadcast_to(np.asarray(scale_zyx, float), (3,)) * prior["rel_scale"]))
+    t2l = t2d[::int(flip[1]), ::int(flip[2])]  # diag(flip) about the template centre
+    lmap, r = learned_score_map(model, prep(low2d, highpass_sigma), prep(t2l, highpass_sigma), angles, device)
+    z = np.where(np.isfinite(lmap), zscore_map(lmap), -np.inf)
+    peaks = []
+    for _ in range(2):
+        iy, ix = np.unravel_index(int(np.argmax(z)), z.shape)
+        peaks.append((np.array([iy + r, ix + r], float), float(z[iy, ix])))
+        z[max(0, iy - r):iy + r + 1, max(0, ix - r):ix + r + 1] = -np.inf
+    c = (np.asarray(high.shape, float) - 1) / 2
+    placed = (np.asarray(matrix, float) @ np.r_[c, 1.0])[1:3]
+    dist = float(np.hypot(*(peaks[0][0] - placed)))
+    return {"learned_peak_yx": peaks[0][0].tolist(), "placed_yx": placed.tolist(), "dist_vox": dist,
+            "agree": bool(dist <= tol), "learned_margin_z": peaks[0][1] - peaks[1][1], "tol_vox": tol}
+
+
+def apply_learned_check(label: str, check: dict | None) -> str:
+    """A reliable fit the learned model disagrees with becomes uncertain; nothing else changes."""
+    return "uncertain" if label == "reliable" and check is not None and not check["agree"] else label

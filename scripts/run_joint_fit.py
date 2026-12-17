@@ -7,7 +7,10 @@ scale relative to the lower-mag tomogram should be (nearly) the same. This scrip
 2. re-aligns each tomogram with rotation/scale held near the shared values, which turns
    the problem into a position search over several candidate positions;
 3. reports reliability per tomogram: final NCC, margin over the runner-up position,
-   restart stability, and the distance between the free and the joint solution.
+   restart stability, and the distance between the free and the joint solution;
+4. learned check (needs torch; skipped with a warning without it): the learned model scores
+   the floor plan on its own, and a reliable fit whose position it does not confirm (best
+   learned peak more than 4 medium voxels away) becomes uncertain. Placements never change.
 
 Example:
     python scripts/run_joint_fit.py --low medium.mrc --high "high/*.mrc" \
@@ -31,11 +34,13 @@ from hackathon_alignment.align import (
     shared_parameters,
     voxel_size_zyx,
 )
+from hackathon_alignment.channels import project
 from hackathon_alignment.compare import check_correlations_3d
 from hackathon_alignment.report import plot_alignment
 from hackathon_alignment.utils import get_mrc_stack
 
 # Reliability rule (thresholds stated up front, applied identically to every tomogram)
+DEFAULT_CHECK_MODEL = Path(__file__).resolve().parents[1] / "results/improvements/learned_synthetic/learned_synthetic.pt"
 MIN_NCC = 0.2  # final 3D NCC on the bandpassed low-mag grid
 MIN_MARGIN = 0.03  # NCC gap to the runner-up candidate position (evidence "intensity")
 MIN_MARGIN_Z = 4.0  # z-score gap to the runner-up position (evidence "fused"); the 12 placed
@@ -54,10 +59,14 @@ def same_tomogram(name: str, results: dict) -> str | None:
 
 
 def label(d: dict) -> str:
+    """Three tests (3D NCC, 2D margin, restart stability), then the learned check: a reliable fit
+    the learned model disagrees with (d["learned_check"]["agree"] False) becomes uncertain."""
     min_margin = MIN_MARGIN_Z if d["extra"].get("margin_units") == "z" else MIN_MARGIN
     ok = [d["ncc"] >= MIN_NCC, d["candidate_margin"] >= min_margin,
           d["stability_median_vox"] <= MAX_STABILITY_VOX]
-    return "reliable" if all(ok) else ("uncertain" if sum(ok) >= 2 else "unreliable")
+    lab = "reliable" if all(ok) else ("uncertain" if sum(ok) >= 2 else "unreliable")
+    chk = d.get("learned_check")
+    return "uncertain" if lab == "reliable" and chk is not None and not chk["agree"] else lab
 
 
 def main() -> None:
@@ -91,6 +100,10 @@ def main() -> None:
                    help="weight of the part of the box outside the medium volume in the 3D score "
                         "(0 = left out, as before; 1 = full outside penalty; default 0.5)")
     p.add_argument("--outside-penalty", action="store_true", help="same as --outside-weight 1")
+    p.add_argument("--learned-check-model", default=str(DEFAULT_CHECK_MODEL),
+                   help="learned model for the reliability check: a reliable fit becomes uncertain if the model's "
+                        "own best 2D peak is more than 4 medium voxels from it (needs torch)")
+    p.add_argument("--no-learned-check", action="store_true", help="label with the three tests only")
     p.add_argument("--reference", help="results.json of another run (e.g. the IsoNet joint fit) to compare positions with")
     args = p.parse_args()
     if args.ngf_weight is None:
@@ -114,6 +127,16 @@ def main() -> None:
         from hackathon_alignment.learned import load_model
 
         learned_model = load_model(args.learned_model)
+    check_model = None
+    if not args.no_learned_check:
+        try:
+            from hackathon_alignment.learned import load_model
+
+            check_model = load_model(args.learned_check_model)
+        except ImportError:
+            print("WARNING: torch not installed - learned reliability check skipped; labels use the three "
+                  "tests only (pip install -e \".[learned]\" or pass --no-learned-check to silence)")
+    low2d_check = project(low, tuple(args.slab) if args.slab else None) if check_model is not None else None
     v_low = voxel_size_zyx(args.low)
     nm = float(v_low[0]) / 10
     print(f"low: {args.low}  shape {low.shape}  voxel {v_low} A  |  {len(highs)} high-mag volumes")
@@ -153,6 +176,12 @@ def main() -> None:
             d["reference_reliability"] = reference[rk].get("reliability")
         ss, diff = check_correlations_3d(low.copy(), (high.copy(), res.matrix))
         d["organiser_ssim"], d["organiser_diff"] = float(ss), float(diff)
+        d["learned_check"] = None
+        if check_model is not None:
+            from hackathon_alignment.learned import learned_check
+
+            d["learned_check"] = learned_check(check_model, low2d_check, high, voxel_size_zyx(hp) / v_low,
+                                               d["extra"]["prior"], d["flip"], d["matrix"])
         d["reliability"] = label(d)
         print(f"  organiser SSIM {ss:.4f} | free vs joint {d.get('free_vs_joint_nm', np.nan):.1f} nm "
               f"| {d['reliability']}")
@@ -161,9 +190,11 @@ def main() -> None:
                            title=f"{name}  joint fit  NCC {res.ncc:.3f}  margin "
                                  f"{d['candidate_margin']:.3f}  [{d['reliability']}]")
         results[name] = d
+        d["learned_agree"] = d["learned_check"]["agree"] if d["learned_check"] else None
+        d["learned_dist_vox"] = d["learned_check"]["dist_vox"] if d["learned_check"] else None
         rows.append({"name": name} | {k: d.get(k) for k in (
             "reliability", "ncc", "ngf_3d", "candidate_margin", "stability_median_nm", "converged_fraction",
-            "organiser_ssim", "free_vs_joint_nm", "free_was_confident", "vs_reference_nm",
+            "learned_agree", "learned_dist_vox", "organiser_ssim", "free_vs_joint_nm", "free_was_confident", "vs_reference_nm",
             "reference_reliability", "in_plane_angle_deg",
             "tilt_y_deg", "tilt_x_deg", "relative_scale", "seconds")})
         (out / "results.json").write_text(json.dumps(results, indent=2))

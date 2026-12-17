@@ -277,9 +277,9 @@ add(...stepRow(8, "Check that the answer is stable", K + "stability.png", 2532, 
   ["Does", "nudges the pose (±3°, ±2 voxels, ±2% scale) and refits 4 times; measures how far each restart lands from the answer"],
   ["Out", "the restart spread in nm: small = the answer is a real, isolated optimum"]]));
 add(...stepRow(9, "Give each tomogram a label", FIG + "poster_labels.png", 2341, 944, 5.5, [
-  ["In", "three numbers: 3D NCC, margin, restart spread"],
-  ["Does", "asks three questions: do the volumes correlate (NCC ≥ 0.2)? is the position unique (margin ≥ 4)? is it reproducible (spread ≤ 1 voxel)?"],
-  ["Out", "reliable = all three yes; uncertain = two; unreliable = fewer"]]));
+  ["In", "three numbers: 3D NCC, margin, restart spread; and the learned CNN's own best 2D spot"],
+  ["Does", "asks three questions: do the volumes correlate (NCC ≥ 0.2)? is the position unique (margin ≥ 4)? is it reproducible (spread ≤ 1 voxel)? Then the CNN must confirm the position (within 16 nm)"],
+  ["Out", "reliable = all three yes and the CNN agrees; uncertain = two, or the CNN disagrees; unreliable = fewer"]]));
 add(...stepRow(10, "Export and chain to the low-mag tomogram", FIG + "seam.png", 1713, 861, 5.3, [
   ["In", "the 14 transforms, and one more fit of medium into low (same method, free search)"],
   ["Does", "resamples each tomogram into the other's frame, pastes them into a mosaic, and multiplies the transforms to place every high-mag tomogram in the low-mag frame"],
@@ -316,7 +316,7 @@ add(...mathTable("3D model, score and checks.", [
   ["Refinement", [sup("x", "∗"), r(" = "), op("arg max", "x", [r("J"), par("x")])], [small("Powell search, no gradients needed, within ±3° of the shared angle")]],
   ["Corner distance", [r("d"), par([sub("M", "1"), r(", "), sub("M", "2")]), r(" = "), op("max", "k = 1…8", [r("‖"), sub("M", "1"), sub("c", "k"), r(" − "), sub("M", "2"), sub("c", "k"), r("‖")])], [small("one length for the difference between two poses: the worst of the 8 box corners")]],
   ["Stability", [r("stability = "), op("median", "i", [r("d"), par([sup("M", "∗"), r(", "), sub("M", "i")])])], [small("restarts from nudged poses must come back to the same answer")]],
-  ["Label", [r("reliable ⇔ NCC ≥ 0.2 ∧ Δ ≥ 4 ∧ stability ≤ 4 nm")], [small("two of three = uncertain; fewer = unreliable")]],
+  ["Label", [r("reliable ⇔ NCC ≥ 0.2 ∧ Δ ≥ 4 ∧ stability ≤ 4 nm ∧ ‖"), sub("p", "CNN"), r(" − "), sub("p", "box"), r("‖ ≤ 4 voxels")], [small("two of three, or the CNN disagrees = uncertain; fewer = unreliable")]],
   ["Chaining", [sub("M", "h→l"), r(" = "), sub("M", "m→l"), r(" "), sub("M", "h→m")], [small("one more fit (medium into low) places every high-mag tomogram in the overview")]],
 ]));
 
@@ -360,7 +360,7 @@ add(...table("Known-answer benchmark: synthetic tomograms cut from the medium to
 add(...fig(FIG + "benchmark.png", 2210, 782, "Left: true error of the synthetic tomograms, coloured by label: every reliable one is within 2.4 nm. Right: margins of the null tomograms (grey) never reach the 4 z threshold.", 6.4));
 add(...table("Why each piece is there: mean margin of the right position (z), 12 placed tomograms.", ["Evidence", "Intensity, whole volume", "Intensity, slab", "Membrane", "MIND", "Intensity + membrane", "All three (final)"],
   [["Margin Δ", "8.7", "12.0", "15.4", "12.6", "17.8", [b("22.6")]]], [0.16, 0.15, 0.12, 0.12, 0.1, 0.17, 0.18]));
-add(...fig(K + "depth_posterior.png", 3084, 700, "How sure is each depth: the 3D score along the depth axis as a probability (temperature calibrated on the reliable tomograms, 16/16 covered). ts_001 has one sharp depth; ts_005 and ts_010 have two peaks, which is why they stay uncertain.", 8.2));
+add(...fig(K + "depth_posterior.png", 3084, 700, "How sure is each depth: the 3D score along the depth axis as a probability (temperature calibrated on the reliable tomograms, 16/16 covered). ts_001 has one sharp depth; ts_005 and ts_010 have two peaks, which is why they stay uncertain.", 7.4));
 add(new Paragraph({ heading: HeadingLevel.HEADING_2, children: [new TextRun("6.1 What was tested, and what was kept")] }));
 add(...table("Changes tested against rules fixed beforehand: reliable ≤ 4 nm across reconstructions, ≥ 23/24 synthetic within 4 nm, reliable synthetic error no worse, 28/28 null unreliable.", ["Change", "Labels (rel / unc / unrel)", "Worst reliable, across reconstructions", "Synthetic within 4 nm", "Verdict"],
   [["Previous pipeline (MIND + NGF)", "8 / 4 / 2", "3.8 nm", "23 / 24", "baseline"],
@@ -368,10 +368,12 @@ add(...table("Changes tested against rules fixed beforehand: reliable ≤ 4 nm a
    ["Overhang counted in full", "10 / 3 / 1", "10 nm", "19 / 24", "dropped"],
    [[b("Overhang at half weight")], [b("9 / 3 / 2")], [b("3.8 nm")], [b("23 / 24")], [b("kept (final)")]],
    ["Depth-profile term", "7 / 5 / 2", "5.3 nm", "22 / 24", "dropped"],
-   ["Affine polish (±2% stretch, shear)", "5 / 8 / 1", "5.5 nm", "23 / 24", "dropped"]],
-  [0.3, 0.17, 0.2, 0.15, 0.18], [undefined, RED, RED, GREEN, RED, RED]));
-add(...figPair(K + "hard_benchmark.png", 1698, 760, 4.3, K + "learned_check.png", 1659, 887, 3.6,
-  "Left: harder synthetic tests (warped up to 3 voxels, dose-blurred, depth 0–12): every reliable one is within 3.0 nm; the four placed 13–29 nm off are labelled uncertain. Right: a learned channel trained with no high-mag data finds the same spot for all 12, with wider margins."));
+   ["Affine polish (±2% stretch, shear)", "5 / 8 / 1", "5.5 nm", "23 / 24", "dropped"],
+   ["Learned CNN in the 2D score", "10 / 3 / 1", "53 nm", "23 / 24", "dropped"],
+   [[b("Learned CNN as a label check")], [b("9 / 3 / 2")], [b("3.8 nm")], [b("23 / 24")], [b("kept (label)")]]],
+  [0.3, 0.17, 0.2, 0.15, 0.18], [undefined, RED, RED, GREEN, RED, RED, RED, GREEN]));
+add(...figPair(K + "hard_benchmark.png", 1698, 760, 3.7, K + "learned_check.png", 1659, 887, 3.1,
+  "Left: harder synthetic tests (warped up to 3 voxels, dose-blurred, depth 0–12): every reliable one is within 3.0 nm; the four placed 13–29 nm off are labelled uncertain. Right: a learned channel trained with no high-mag data finds the same spot for all 12; it now confirms every reliable label."));
 
 
 const doc = new Document({

@@ -249,3 +249,30 @@ def test_partial_outside_penalty_interpolates():
     t[0] = 4.0
     full, half, none = (_score(vol, tm, np.eye(3), t, c, pad=p) for p in (1.0, 0.5, 0.0))
     assert full < half < none
+
+
+def test_learned_check_only_demotes_reliable():
+    from hackathon_alignment.learned import apply_learned_check
+
+    no, yes = {"agree": False}, {"agree": True}
+    assert apply_learned_check("reliable", no) == "uncertain"
+    assert apply_learned_check("reliable", yes) == "reliable"
+    assert apply_learned_check("reliable", None) == "reliable"  # check skipped (no torch)
+    assert apply_learned_check("uncertain", no) == "uncertain"
+    assert apply_learned_check("unreliable", no) == "unreliable"
+
+
+def test_learned_check_measures_distance_to_placed_box():
+    pytest.importorskip("torch")
+    from hackathon_alignment.learned import PairModel, learned_check
+
+    rng = np.random.default_rng(0)
+    low2d = rng.normal(size=(96, 96)).astype(np.float32)
+    high = rng.normal(size=(4, 24, 24)).astype(np.float32)
+    M = np.eye(4)
+    M[:3, 3] = [0, 30, 40]  # box centre (11.5, 11.5) -> (41.5, 51.5) in the low image
+    prior = {"angle": 0.0, "rel_scale": 1.0}
+    chk = learned_check(PairModel(8, 32, "cpu"), low2d, high, 1.0, prior, (1, 1, 1), M, angle_halfwidth=0.0)
+    assert np.allclose(chk["placed_yx"], [41.5, 51.5])
+    assert np.isclose(chk["dist_vox"], np.hypot(*np.subtract(chk["learned_peak_yx"], chk["placed_yx"])))
+    assert chk["agree"] == (chk["dist_vox"] <= chk["tol_vox"])

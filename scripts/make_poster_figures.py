@@ -376,7 +376,8 @@ def labels(fused):
         col, _, mk = STATUS[v["reliability"]]
         stab_ok = v["stability_median_vox"] <= 1.0
         ax.scatter(v["candidate_margin"], v["ncc"], s=170, marker=mk, color=col if stab_ok else "white", edgecolor=col, lw=2.2, zorder=3)
-        ax.text(v["candidate_margin"] + 0.35, v["ncc"] + 0.008, t, fontsize=10, color=INK2)
+        dx, dy = (-1.45, 0.006) if t == "010" else (0.35, 0.008)  # 010 and 011 sit on top of each other
+        ax.text(v["candidate_margin"] + dx, v["ncc"] + dy, t, fontsize=10, color=INK2)
     ax.axvline(4.0, color=INK2, ls="--")
     ax.axhline(0.2, color=INK2, ls="--")
     ax.text(4.2, 0.47, "margin ≥ 4 z", fontsize=10, color=INK2)
@@ -389,8 +390,8 @@ def labels(fused):
     ax.axis("off")
     ax.set_xlim(0, 10)
     ax.set_ylim(0, 10)
-    box(ax, 0.2, 6.9, 9.6, 2.9, "Three questions per tomogram", ["1  Do the volumes correlate?   NCC ≥ 0.2", "2  Is the position unique?   Δ ≥ 4 z", "3  Is it reproducible?   restart median ≤ 1 voxel"], fs=12, step=0.62, top=0.95)
-    for (y, lab, txt) in [(4.9, "reliable", "all three yes  →  8 tomograms"), (3.2, "uncertain", "two yes  →  4 (all fail only Q3)"), (1.5, "unreliable", "fewer  →  2 (candidates only)")]:
+    box(ax, 0.2, 6.45, 9.6, 3.45, "Four questions per tomogram", ["1  Do the volumes correlate?   NCC ≥ 0.2", "2  Is the position unique?   Δ ≥ 4 z", "3  Is it reproducible?   restart median ≤ 1 voxel", "4  Does the CNN agree?   its best spot ≤ 16 nm away"], fs=12, step=0.62, top=0.95)
+    for (y, lab, txt) in [(4.9, "reliable", "all four yes  →  9 tomograms"), (3.2, "uncertain", "two of 1–3, or 4 fails  →  3"), (1.5, "unreliable", "fewer  →  2 (candidates only)")]:
         col = STATUS[lab][0]
         ax.add_patch(FancyBboxPatch((0.2, y), 9.6, 1.35, boxstyle="round,pad=0.02,rounding_size=0.1", fc="white", ec=col, lw=2.5))
         ax.text(0.5, y + 0.67, lab, fontsize=13, fontweight="bold", color=INK, va="center")

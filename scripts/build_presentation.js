@@ -126,7 +126,7 @@ async function icon(name, color) {
     valAxisHidden: true, valGridLine: { style: "none" }, catGridLine: { style: "none" }, showLegend: false, barGapWidthPct: 40,
   });
   s.addShape(pres.shapes.ROUNDED_RECTANGLE, { x: 5.5, y: 4.6, w: 4.1, h: 0.45, fill: { color: C.background2 }, line: { type: "none" }, rectRadius: 0.08, objectName: "Learned tile" });
-  T(s, [{ text: "Learned CNN channel: ", options: { bold: true, color: C.text2 } }, { text: "v2 (no high-mag training): 12 / 12, margin 23 z; used as a cross-check", options: { color: C.accent6 } }], { x: 5.65, y: 4.6, w: 3.9, h: 0.45, fontSize: 12, valign: "middle" });
+  T(s, [{ text: "Learned CNN channel: ", options: { bold: true, color: C.text2 } }, { text: "v2 (no high-mag training): 12 / 12; now part of the label", options: { color: C.accent6 } }], { x: 5.65, y: 4.6, w: 3.9, h: 0.45, fontSize: 12, valign: "middle" });
   s.addNotes("Margin = how many standard deviations the winning position stands above the best competitor elsewhere, averaged over the 12 placed tomograms. Every channel finds the same position for all 12; fusion more than doubles the margin over the baseline. Be honest: this is the 2D comparison script (competitors more than 20 px away). In the full joint fit MIND changes no placement and moves the mean margin only from 14.9 to 15.4 z. Learned channel: Siamese CNN trained on the 8 reliable placements, tested only on tomograms it never saw. It finds all 12 but with mean margin 6.6, and fused with the others gives 17.5 vs 17.8, so we do not use it. It memorises 8 training tomograms; more data is the fix.");
 
   // 6b NGF
@@ -142,13 +142,13 @@ async function icon(name, color) {
   s = pres.addSlide({ masterName: "Content", sectionTitle: "Results" });
   s.addText("9 reliable, 3 uncertain, 2 unreliable", { placeholder: "title" });
   s.addImage({ path: FIG + "footprints.png", x: 0.5, y: 1.15, w: 4.1, h: 4.1, objectName: "Footprints" });
-  const leg = [[HEX.accent3, "solid", "9 reliable", "NCC ≥ 0.2, margin ≥ 4 z, restarts agree ≤ 1 voxel"], [HEX.accent4, "dash", "3 uncertain", "position clear, depth not: restarts spread 4.5–23 nm"], [HEX.accent5, "sysDot", "2 unreliable", "weak 3D match: candidate only"]];
+  const leg = [[HEX.accent3, "solid", "9 reliable", "NCC ≥ 0.2, margin ≥ 4 z, restarts agree ≤ 1 voxel, CNN agrees"], [HEX.accent4, "dash", "3 uncertain", "position clear, depth not: restarts spread 4.5–23 nm"], [HEX.accent5, "sysDot", "2 unreliable", "weak 3D match: candidate only"]];
   leg.forEach(([col, dash, h, t], k) => {
     const y = 1.35 + k * 1.15;
     s.addShape(pres.shapes.RECTANGLE, { x: 5.0, y: y + 0.1, w: 0.55, h: 0.55, fill: { type: "none" }, line: { color: col, width: 3, dashType: dash }, objectName: "Legend " + h });
     T(s, [{ text: h, options: { bold: true, fontSize: 17, color: C.text2, breakLine: true } }, { text: t, options: { fontSize: 13, color: C.accent6 } }], { x: 5.8, y, w: 3.7, h: 0.8, valign: "middle" });
   });
-  T(s, "Labels: all three criteria = reliable; two = uncertain; fewer = unreliable.", { x: 5.0, y: 4.75, w: 4.5, h: 0.4, fontSize: 12, color: C.accent6 });
+  T(s, "All three tests + CNN = reliable; two tests, or CNN disagrees = uncertain; fewer = unreliable.", { x: 5.0, y: 4.75, w: 4.5, h: 0.4, fontSize: 12, color: C.accent6 });
   s.addNotes("Be upfront: the 4.0 z margin threshold was chosen after seeing the data. Placed tomograms have 7.1–19.1, ts_008 has 2.8.");
 
   // 8 accuracy
@@ -237,22 +237,24 @@ async function icon(name, color) {
 
   // 9f learned cross-check
   s = pres.addSlide({ masterName: "Content", sectionTitle: "Results" });
-  s.addText("A learned check that never saw high-mag data", { placeholder: "title" });
+  s.addText("A learned check in every label", { placeholder: "title" });
   s.addImage({ path: FIG + "kd/learned_check.png", x: 0.5, y: 1.1, w: 5.6, h: 5.6 * 887 / 1659, objectName: "Learned check figure" });
-  T(s, "12 / 12", { x: 6.4, y: 1.25, w: 3.1, h: 0.6, fontSize: 30, bold: true, color: C.accent3, fontFace: THEME.headFontFace });
-  T(s, "same spot as the pipeline; margin 23 z alone vs 18 z for intensity + membrane", { x: 6.4, y: 1.85, w: 3.1, h: 0.8, fontSize: 13, color: C.accent6 });
-  T(s, "Trained on the medium tomogram against a second reconstruction of itself, so every real high-mag tomogram is unseen.", { x: 6.4, y: 2.75, w: 3.1, h: 1.0, fontSize: 13, color: C.text2 });
-  T(s, "For ts_006 and ts_008 it also picks their candidate spot. In the fused score: benchmark running.", { x: 6.4, y: 3.85, w: 3.1, h: 0.9, fontSize: 12, italic: true, color: C.accent6 });
-  s.addNotes("Version 2 of the learned channel (learned_channel.py --synthetic-source): Siamese CNN, 3000 steps on a CPU runner, 3.8 h. Version 1, trained on our 8 reliable placements, memorised them and did not help. Whether v2 joins the fused 2D score is decided by the benchmark run learned-fusion.yml, with half-image models so no synthetic case is scored by a model that saw its region.");
+  T(s, "A CNN that never saw high-mag data must confirm every reliable placement (within 16 nm), or it drops to uncertain.", { x: 6.4, y: 1.15, w: 3.1, h: 1.0, fontSize: 13, color: C.text2 });
+  [["14 / 14", "real, on all 3 reconstructions", C.accent3], ["24 / 24", "synthetic, nothing demoted", C.accent3], ["0 / 28", "null tomograms confirmed", C.accent5]].forEach(([n, t, col], k) => {
+    T(s, n, { x: 6.4, y: 2.25 + k * 0.72, w: 1.35, h: 0.6, fontSize: 22, bold: true, color: col, fontFace: THEME.headFontFace, valign: "middle" });
+    T(s, t, { x: 7.8, y: 2.25 + k * 0.72, w: 1.7, h: 0.6, fontSize: 11, color: C.accent6, valign: "middle" });
+  });
+  T(s, "Inside the 2D score instead it moved ts_009 by 53 nm, so it only checks.", { x: 6.4, y: 4.45, w: 3.1, h: 0.6, fontSize: 11, italic: true, color: C.accent6 });
+  s.addNotes("Agreement = the CNN's own best 2D peak within 4 medium voxels of the placed box. It never moves a placement, it can only demote. Rule fixed before testing: no real reliable demoted, at most one correct synthetic demoted. Result: nothing demoted, no label changes here; nulls: its peak is 108+ voxels away, so a placement with no real match would be caught. Limit: a look-alike spot that fools both (the one synthetic miss) is not caught. Version 2 of the learned channel (learned_channel.py --synthetic-source): Siamese CNN, 3000 steps on a CPU runner, 3.8 h. Version 1, trained on our 8 reliable placements, memorised them and did not help. Whether v2 joins the fused 2D score is decided by the benchmark run learned-fusion.yml, with half-image models so no synthetic case is scored by a model that saw its region.");
 
   // 10 limits
   pres.addSection({ title: "Close" });
   s = pres.addSlide({ masterName: "DarkList", sectionTitle: "Close" });
   s.addText("What we can't claim yet, and what's next", { placeholder: "title" });
-  await iconRow(s, "MdHelpOutline", "ts_006 and ts_008 unconfirmed", "Their 2D margins beat every null tomogram, and the learned check agrees, but the 3D NCC is only 0.10 and 0.16.", 0.6, 1.5, 8.2, true);
+  await iconRow(s, "MdHelpOutline", "ts_006 and ts_008 unconfirmed", "Their 2D margins beat every null tomogram, and the CNN agrees, but the 3D NCC is only 0.10 and 0.16.", 0.6, 1.5, 8.2, true);
   await iconRow(s, "MdLayers", "ts_005 and ts_010: two possible depths", "Floor-plan position solid; the depth has two peaks. Counting the overhang at half weight picks the deeper one, but the reconstructions still disagree.", 0.6, 2.5, 8.2, true);
   await iconRow(s, "MdStraighten", "No fiducials", "True error comes from synthetic tomograms, which are easier than real data.", 0.6, 3.5, 8.2, true);
-  T(s, "Next: learned channel in the fused score (benchmark running) · more data on the two-depth cases · spot checks", { x: 0.6, y: 4.65, w: 8.8, h: 0.4, fontSize: 14, color: "B8C2CC" });
+  T(s, "Next: more data on the two-depth cases · spot checks · a CNN check for depth, not only position", { x: 0.6, y: 4.65, w: 8.8, h: 0.4, fontSize: 14, color: "B8C2CC" });
 
   // backups
   pres.addSection({ title: "Backup" });
@@ -281,15 +283,16 @@ async function icon(name, color) {
     ["+ overhang at weight 0.25", "9 / 3 / 2", { text: "10 nm", options: { color: HEX.accent5 } }, "23 / 24", "5.6"],
     [{ text: "+ overhang at weight 0.5 (final)", options: { bold: true } }, { text: "9 / 3 / 2", options: { bold: true } }, { text: "3.8 nm", options: { bold: true, color: HEX.accent3 } }, { text: "23 / 24", options: { bold: true } }, "7.7"],
     ["+ depth profile", "7 / 5 / 2", { text: "5.3 nm", options: { color: HEX.accent5 } }, { text: "22 / 24", options: { color: HEX.accent5 } }, "6.6"],
-    ["+ affine polish ±2%", "5 / 8 / 1", { text: "5.5 nm", options: { color: HEX.accent5 } }, "23 / 24", "14.8"]];
-  s.addTable(rows, { x: 0.5, y: 1.1, w: 9.0, colW: [2.6, 1.5, 2.1, 1.5, 1.3], fontSize: 11, color: HEX.dk1, fontFace: "Calibri", border: { type: "solid", pt: 0.75, color: "C9CED4" }, rowH: 0.3, objectName: "Variant table" });
-  T(s, "Rules fixed beforehand: reliable ≤ 4 nm across reconstructions, ≥ 23/24 synthetic within 4 nm, reliable synthetic error no worse, 28/28 null unreliable. Only the overhang at weight 0.5 passed.", { x: 0.5, y: 4.4, w: 9.0, h: 0.75, fontSize: 13, color: C.accent6 });
+    ["+ affine polish ±2%", "5 / 8 / 1", { text: "5.5 nm", options: { color: HEX.accent5 } }, "23 / 24", "14.8"],
+    ["+ CNN in the 2D score", "10 / 3 / 1", { text: "53 nm", options: { color: HEX.accent5 } }, "23 / 24", "6.3"]];
+  s.addTable(rows, { x: 0.5, y: 1.1, w: 9.0, colW: [2.6, 1.5, 2.1, 1.5, 1.3], fontSize: 11, color: HEX.dk1, fontFace: "Calibri", border: { type: "solid", pt: 0.75, color: "C9CED4" }, rowH: 0.28, objectName: "Variant table" });
+  T(s, "Rules fixed beforehand: reliable ≤ 4 nm across reconstructions, ≥ 23/24 synthetic within 4 nm, reliable synthetic error no worse, 28/28 null unreliable. Only the overhang at weight 0.5 passed (the CNN was then adopted as a label check instead).", { x: 0.5, y: 4.4, w: 9.0, h: 0.75, fontSize: 13, color: C.accent6 });
 
   s = pres.addSlide({ masterName: "Content", sectionTitle: "Backup" });
   s.addText("Backup: compute and reproducibility", { placeholder: "title" });
   await iconRow(s, "MdCloudDownload", "Streaming data", "Zenodo archives read on the fly and stopped early: 7.3 GB of 72 GB.", 0.5, 1.3, 8.3);
   await iconRow(s, "MdMemory", "CPU for everything but the CNN", "GitHub Actions and Kaggle; joint fit ~3–5 min per tomogram. CNN: 63 GPU minutes.", 0.5, 2.2, 8.3);
-  await iconRow(s, "MdCode", "One command per step", "Free fit, joint fit, export, medium → low; 16 unit tests (see README).", 0.5, 3.1, 8.3);
+  await iconRow(s, "MdCode", "One command per step", "Free fit, joint fit, export, medium → low; 18 unit tests (see README).", 0.5, 3.1, 8.3);
   await iconRow(s, "MdVerified", "Clean-copy check passed", "Fresh clone on GitHub, README install: 15/15 tests pass; ts_003 and ts_012 reproduced to within 0.01 nm, same labels (before the overhang term).", 0.5, 4.0, 8.3);
 
   await pres.writeFile({ fileName: OUT });

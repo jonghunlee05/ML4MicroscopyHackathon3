@@ -152,7 +152,23 @@
     "reference_reliability": "uncertain",
     "organiser_ssim": 0.11812874381119798,
     "organiser_diff": 505263.75,
-    "reliability": "reliable"
+    "reliability": "reliable",
+    "learned_check": {
+      "learned_peak_yx": [
+        783.0,
+        684.0
+      ],
+      "placed_yx": [
+        784.4590549875244,
+        685.1404533313765
+      ],
+      "dist_vox": 1.8518842452128617,
+      "agree": true,
+      "learned_margin_z": 36.91232672384083,
+      "tol_vox": 4.0
+    },
+    "learned_agree": true,
+    "learned_dist_vox": 1.8518842452128617
   },
   "G04_L15_ts_005_11__00Apx_corrected_iter30": {
     "matrix": [
@@ -307,7 +323,23 @@
     "reference_reliability": "uncertain",
     "organiser_ssim": 0.08059419710227726,
     "organiser_diff": 506323.65625,
-    "reliability": "uncertain"
+    "reliability": "uncertain",
+    "learned_check": {
+      "learned_peak_yx": [
+        910.0,
+        448.0
+      ],
+      "placed_yx": [
+        911.20473015487,
+        446.83243747736276
+      ],
+      "dist_vox": 1.677670107714937,
+      "agree": true,
+      "learned_margin_z": 22.845672102629052,
+      "tol_vox": 4.0
+    },
+    "learned_agree": true,
+    "learned_dist_vox": 1.677670107714937
   },
   "G04_L15_ts_009_11__00Apx_corrected_iter30": {
     "matrix": [
@@ -462,7 +494,23 @@
     "reference_reliability": "reliable",
     "organiser_ssim": 0.1332753330696382,
     "organiser_diff": 414722.15625,
-    "reliability": "reliable"
+    "reliability": "reliable",
+    "learned_check": {
+      "learned_peak_yx": [
+        435.0,
+        441.0
+      ],
+      "placed_yx": [
+        436.0547796667968,
+        439.9826898954839
+      ],
+      "dist_vox": 1.4654282630816602,
+      "agree": true,
+      "learned_margin_z": 31.81693914749917,
+      "tol_vox": 4.0
+    },
+    "learned_agree": true,
+    "learned_dist_vox": 1.4654282630816602
   },
   "G04_L15_ts_013_11__00Apx_corrected_iter30": {
     "matrix": [
@@ -617,7 +665,23 @@
     "reference_reliability": "reliable",
     "organiser_ssim": 0.10121247437615168,
     "organiser_diff": 585416.25,
-    "reliability": "reliable"
+    "reliability": "reliable",
+    "learned_check": {
+      "learned_peak_yx": [
+        903.0,
+        985.0
+      ],
+      "placed_yx": [
+        904.5561172550204,
+        983.7684674587498
+      ],
+      "dist_vox": 1.9844831346046417,
+      "agree": true,
+      "learned_margin_z": 24.561322154801942,
+      "tol_vox": 4.0
+    },
+    "learned_agree": true,
+    "learned_dist_vox": 1.9844831346046417
   },
   "G04_L15_ts_002_11__00Apx_corrected_iter30": {
     "matrix": [
@@ -772,7 +836,23 @@
     "reference_reliability": "uncertain",
     "organiser_ssim": 0.19077037430479074,
     "organiser_diff": 562140.8125,
-    "reliability": "uncertain"
+    "reliability": "uncertain",
+    "learned_check": {
+      "learned_peak_yx": [
+        497.0,
+        672.0
+      ],
+      "placed_yx": [
+        498.6041133601884,
+        672.1967248540376
+      ],
+      "dist_vox": 1.616131288148058,
+      "agree": true,
+      "learned_margin_z": 18.983981820940485,
+      "tol_vox": 4.0
+    },
+    "learned_agree": true,
+    "learned_dist_vox": 1.616131288148058
   },
   "G04_L15_ts_006_11__00Apx_corrected_iter30": {
     "matrix": [
@@ -927,7 +1007,23 @@
     "reference_reliability": "unreliable",
     "organiser_ssim": 0.06766175375247242,
     "organiser_diff": 531790.5625,
-    "reliability": "unreliable"
+    "reliability": "unreliable",
+    "learned_check": {
+      "learned_peak_yx": [
+        960.0,
+        145.0
+      ],
+      "placed_yx": [
+        960.620841950337,
+        145.76322272318862
+      ],
+      "dist_vox": 0.9838463561398498,
+      "agree": true,
+      "learned_margin_z": 13.484032233279414,
+      "tol_vox": 4.0
+    },
+    "learned_agree": true,
+    "learned_dist_vox": 0.9838463561398498
   },
   "G04_L15_ts_010_11__00Apx_corrected_iter30": {
     "matrix": [
@@ -1082,7 +1178,23 @@
     "reference_reliability": "uncertain",
     "organiser_ssim": 0.14619648822381293,
     "organiser_diff": 549301.0625,
-    "reliability": "uncertain"
+    "reliability": "uncertain",
+    "learned_check": {
+      "learned_peak_yx": [
+        445.0,
+        990.0
+      ],
+      "placed_yx": [
+        446.44908706394665,
+        988.0774671583001
+      ],
+      "dist_vox": 2.407485378213567,
+      "agree": true,
+      "learned_margin_z": 32.89051716178736,
+      "tol_vox": 4.0
+    },
+    "learned_agree": true,
+    "learned_dist_vox": 2.407485378213567
   },
   "G04_L15_ts_015_11__00Apx_corrected_iter30": {
     "matrix": [
@@ -1237,7 +1349,23 @@
     "reference_reliability": "reliable",
     "organiser_ssim": 0.20036077353149506,
     "organiser_diff": 516621.0,
-    "reliability": "reliable"
+    "reliability": "reliable",
+    "learned_check": {
+      "learned_peak_yx": [
+        96.0,
+        166.0
+      ],
+      "placed_yx": [
+        96.86455948769681,
+        165.13627747393238
+      ],
+      "dist_vox": 1.2220800750373102,
+      "agree": true,
+      "learned_margin_z": 34.46502721627834,
+      "tol_vox": 4.0
+    },
+    "learned_agree": true,
+    "learned_dist_vox": 1.2220800750373102
   },
   "G04_L15_ts_003_11__00Apx_corrected_iter30": {
     "matrix": [
@@ -1392,7 +1520,23 @@
     "reference_reliability": "reliable",
     "organiser_ssim": 0.12752055249373476,
     "organiser_diff": 443997.15625,
-    "reliability": "reliable"
+    "reliability": "reliable",
+    "learned_check": {
+      "learned_peak_yx": [
+        335.0,
+        717.0
+      ],
+      "placed_yx": [
+        335.77432069289875,
+        715.4537379022371
+      ],
+      "dist_vox": 1.7293059331504503,
+      "agree": true,
+      "learned_margin_z": 32.56014360113384,
+      "tol_vox": 4.0
+    },
+    "learned_agree": true,
+    "learned_dist_vox": 1.7293059331504503
   },
   "G04_L15_ts_007_11__00Apx_corrected_iter30": {
     "matrix": [
@@ -1547,7 +1691,23 @@
     "reference_reliability": "reliable",
     "organiser_ssim": 0.124103149612874,
     "organiser_diff": 562712.1875,
-    "reliability": "reliable"
+    "reliability": "reliable",
+    "learned_check": {
+      "learned_peak_yx": [
+        725.0,
+        138.0
+      ],
+      "placed_yx": [
+        724.8352382706529,
+        138.6026311566976
+      ],
+      "dist_vox": 0.6247485401984951,
+      "agree": true,
+      "learned_margin_z": 16.83908557253354,
+      "tol_vox": 4.0
+    },
+    "learned_agree": true,
+    "learned_dist_vox": 0.6247485401984951
   },
   "G04_L15_ts_011_11__00Apx_corrected_iter30": {
     "matrix": [
@@ -1702,7 +1862,23 @@
     "reference_reliability": "reliable",
     "organiser_ssim": 0.1339684434028323,
     "organiser_diff": 425200.53125,
-    "reliability": "reliable"
+    "reliability": "reliable",
+    "learned_check": {
+      "learned_peak_yx": [
+        675.0,
+        983.0
+      ],
+      "placed_yx": [
+        675.6461068749153,
+        983.4896680026694
+      ],
+      "dist_vox": 0.8106965194516749,
+      "agree": true,
+      "learned_margin_z": 24.59185957159348,
+      "tol_vox": 4.0
+    },
+    "learned_agree": true,
+    "learned_dist_vox": 0.8106965194516749
   },
   "G04_L15_ts_004_11__00Apx_corrected_iter30": {
     "matrix": [
@@ -1857,7 +2033,23 @@
     "reference_reliability": "reliable",
     "organiser_ssim": 0.13474761846560876,
     "organiser_diff": 435911.25,
-    "reliability": "reliable"
+    "reliability": "reliable",
+    "learned_check": {
+      "learned_peak_yx": [
+        602.0,
+        403.0
+      ],
+      "placed_yx": [
+        602.2896791354938,
+        403.6114562109597
+      ],
+      "dist_vox": 0.6766037979952749,
+      "agree": true,
+      "learned_margin_z": 33.518248156402045,
+      "tol_vox": 4.0
+    },
+    "learned_agree": true,
+    "learned_dist_vox": 0.6766037979952749
   },
   "G04_L15_ts_008_11__00Apx_corrected_iter30": {
     "matrix": [
@@ -2012,7 +2204,23 @@
     "reference_reliability": "unreliable",
     "organiser_ssim": 0.0968960019595939,
     "organiser_diff": 551592.1875,
-    "reliability": "unreliable"
+    "reliability": "unreliable",
+    "learned_check": {
+      "learned_peak_yx": [
+        268.0,
+        132.0
+      ],
+      "placed_yx": [
+        267.94687264469167,
+        133.69200332374845
+      ],
+      "dist_vox": 1.6928371934293818,
+      "agree": true,
+      "learned_margin_z": 13.661054119212984,
+      "tol_vox": 4.0
+    },
+    "learned_agree": true,
+    "learned_dist_vox": 1.6928371934293818
   },
   "G04_L15_ts_012_11__00Apx_corrected_iter30": {
     "matrix": [
@@ -2167,6 +2375,22 @@
     "reference_reliability": "reliable",
     "organiser_ssim": 0.10103444822139762,
     "organiser_diff": 509321.15625,
-    "reliability": "reliable"
+    "reliability": "reliable",
+    "learned_check": {
+      "learned_peak_yx": [
+        1027.0,
+        720.0
+      ],
+      "placed_yx": [
+        1027.4630261999412,
+        719.1518429529858
+      ],
+      "dist_vox": 0.9663144613591264,
+      "agree": true,
+      "learned_margin_z": 25.821487591687973,
+      "tol_vox": 4.0
+    },
+    "learned_agree": true,
+    "learned_dist_vox": 0.9663144613591264
   }
 }

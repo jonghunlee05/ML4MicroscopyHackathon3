@@ -235,6 +235,9 @@ fused 17.7. Every channel finds the reference position for all 12. Slab alone he
   on raw/deconv the learned channel pulls it to a different spot with a worse 3D match (NCC 0.37 vs 0.43 raw,
   0.27 vs 0.35 deconv). ts_005 turns reliable but still moves 10.3 nm. Shared geometry unchanged. Fails the
   ≤ 4 nm rule regardless of the benchmark, so the learned channel stays a separate cross-check.
+- Benchmark (finished, results/learned_fusion_bench, report results/variants_learned/learned_report.md):
+  23/24 within 4 nm, reliable max 2.37 nm (same as final), synthetic labels 23/0/1 (the miss unreliable),
+  null 0/0/28. Fails only on the real-data ts_009 cross-reconstruction check.
 
 ## Learned channel as a reliability check (GitHub Actions `learned-check.yml`)
 - `scripts/learned_check.py`: placements unchanged. For each final-pipeline fit, the learned model scores the
@@ -252,6 +255,10 @@ fused 17.7. Every channel finds the reference position for all 12. Slab alone he
   539), so a placement with no real match would be caught. Limit: the one synthetic miss (bench_c25_03,
   261 nm off, unreliable) is also the learned model's best peak, so it does not catch a look-alike spot
   that fools both.
+- **Adopted (17 Dec):** `run_joint_fit.py` now runs the check by default (`learned.learned_check`,
+  `--learned-check-model`, `--no-learned-check`; skipped with a warning without torch) and writes
+  `learned_check`, `learned_agree`, `learned_dist_vox`. The committed joint_final_* results were given the check
+  fields from results/learned_check (labels unchanged, so no re-run). 18 tests.
 
 ## Compute notes / gotchas
 - GitHub `workflow_dispatch` needs the workflow on the default branch → we trigger by pushing `.github/*.trigger` files.

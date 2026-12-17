@@ -125,7 +125,7 @@ def main():
     box(ax, 100, 23.5, 36, 14, "Powell refinement", ["fine-tune 7 numbers: angle, 2 tilts,", "x, y, depth, scale; maximise",
                                                      "J = ½ z(NCC) + ½ z(NGF), outside ×½"], num="7b")
     box(ax, 100, 6.5, 17, 13, "Stability", ["4 nudged", "restarts must", "come back"], num=8)
-    box(ax, 119, 6.5, 17, 13, "Label", ["NCC ≥ 0.2", "Δ ≥ 4", "spread ≤ 4 nm"], ec=GREEN, fc=GREEN_BG, num=9)
+    box(ax, 119, 6.5, 17, 13, "Label", ["NCC ≥ 0.2, Δ ≥ 4,", "spread ≤ 4 nm,", "CNN agrees"], ec=GREEN, fc=GREEN_BG, num=9)
     arrow(ax, (94, 29), (100, 49), rad=-0.2)
     arrow(ax, (94, 12), (100, 30), c=BLUE, rad=-0.15)
     arrow(ax, (118, 41.5), (118, 37.5))

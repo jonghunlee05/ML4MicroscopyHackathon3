@@ -23,6 +23,10 @@ are *unreliable*: they are reported as candidate positions only.
 - **Ground-truth benchmark:** on 24 synthetic high-mag tomograms with a known pose, 23 are placed within one
   voxel. All 22 labelled *reliable* are within 2.4 nm of the truth (median 0.8 nm). On 28 tomograms that cannot
   match (real ones mirrored or rotated), the pipeline labels all 28 *unreliable* (details below).
+- **Learned check in the label:** a CNN trained without any high-mag data must confirm each *reliable*
+  placement (its own best 2D peak within 4 medium voxels), or the label drops to *uncertain*. It confirms all
+  14 placements on all three reconstructions and all 24 synthetic ones, and confirms none of the 28 null
+  tomograms, so no label changes here; it guards against placements with no real match.
 - **Harder benchmark:** 24 more synthetic tomograms with smooth warping, dose blur and shallow depths. All 19
   labelled *reliable* are within 3.0 nm of the truth; the 4 placed 13–29 nm off are all labelled *uncertain*.
 - Pasting the placed tomograms into the medium-mag volume gives a seamless mosaic: membranes run continuously
@@ -108,9 +112,13 @@ mapping a high-mag voxel to a low-mag voxel. `transforms.json` gives it in voxel
    three degraded copies, so all 14 real tomograms are unseen test data (3.8 h on a GitHub CPU runner). It finds
    the same spot for all 12 placed tomograms, with a mean margin of 23.2 z alone and 26.7 z fused with intensity
    and membrane, against 17.8 z for those two. It helps most where they are weakest (ts_002, ts_007, ts_015). For
-   ts_006 and ts_008 its top peak is their current candidate position. It is used as an independent cross-check;
-   whether it should join the fused 2D score is being tested on the benchmark (`learned-fusion.yml`).
-   Results: `results/improvements/learned_synthetic/`.
+   ts_006 and ts_008 its top peak is their current candidate position. Results:
+   `results/improvements/learned_synthetic/`.
+   - *In the fused 2D score* (`learned-fusion.yml`): **not adopted.** Margins rise by 3–5 z and the benchmark
+     is as good as the final pipeline (23/24, reliable max 2.37 nm, 28/28 null), but ts_009 stays *reliable*
+     while moving 52.8 nm between reconstructions: on raw and deconvolved data the learned channel pulls it to
+     a spot with a worse 3D match. Results: `results/learned_fusion_*`, `results/variants_learned/`.
+   - *As a reliability check* (`learned-check.yml`, `scripts/learned_check.py`): **adopted** (see the labels below).
 
    ![learned check](docs/figures/kd/learned_check.png)
 5. **Global layout.** An area is not imaged twice at high magnification, so a candidate that overlaps an
@@ -119,9 +127,19 @@ mapping a high-mag voxel to a low-mag voxel. `transforms.json` gives it in voxel
 **Reliability labels.**
 
 - *reliable*: all three of NCC ≥ 0.2, a clear margin over the runner-up position, and perturbed restarts
-  agreeing within 1 low-mag voxel.
-- *uncertain*: two of the three hold.
+  agreeing within 1 low-mag voxel, **and** the learned model confirms the position.
+- *uncertain*: two of the three hold, or all three hold but the learned model puts its best peak more than
+  4 medium voxels (16 nm) away.
 - *unreliable*: fewer than two hold.
+
+The learned check never moves a placement; it can only turn *reliable* into *uncertain*. The rule was fixed
+before testing it: no real reliable tomogram that agrees across reconstructions may be demoted, and at most
+one correct reliable synthetic case. Result: nothing demoted (real 14/14 agree on every reconstruction,
+0.6–2.5 voxels; synthetic 24/24, median 0.7 voxels), and 0 of 28 null tomograms agree (108 voxels or more
+apart), so a placement with no real match would be caught. It does not catch a look-alike spot that fools
+both: the one synthetic miss (261 nm off, *unreliable* anyway) is also the learned model's best peak. It
+needs torch; without it `run_joint_fit.py` warns and labels with the three tests only (`--no-learned-check`).
+Results: `results/learned_check/`; `learned_agree` and `learned_dist_vox` in each `summary.csv`.
 
 **Accuracy without ground truth.** There are no fiducials, so accuracy is measured as self-consistency. The
 pipeline is rerun on three independent reconstructions of the same data (IsoNet, raw, deconvolved), and the
@@ -198,6 +216,7 @@ before, and all 28 null tomograms *unreliable*. Only the partial outside penalty
 | **+ partial outside penalty 0.5 (final)** | **9 / 3 / 2** | **3.8 nm** | **23 / 24** | 7.7 |
 | + depth profile | 7 / 5 / 2 | 5.3 nm | 22 / 24 | 6.6 |
 | + affine polish ±2% | 5 / 8 / 1 | 5.5 nm | 23 / 24 | 14.8 |
+| + learned channel in the 2D score | 10 / 3 / 1 | 53 nm | 23 / 24 | 6.3 |
 
 Wedge-aware scoring and multistart make the restarts agree, so more tomograms pass as *reliable*. But for
 ts_005 and ts_010 the reconstructions then disagree by 55–90 nm. In every variant and reconstruction the in-plane position agrees
@@ -235,6 +254,8 @@ wrong fit highest, so it is not used for decisions.
 | `docs/key_documentation.docx`, `docs/presentation.pptx`, `docs/overview.pptx`, `docs/technical_writeup.docx` | key documentation (13 pages), talk, plain-language deck, full write-up |
 | `results/ablation/` | evidence-type comparison |
 | `results/learned/` | learned-channel results, log and trained model (250 KB) |
+| `results/learned_check/` | learned reliability check on the final fits (real and benchmark) |
+| `results/learned_fusion_*`, `results/variants_learned/`, `results/learned_fusion_models/` | learned channel in the 2D score (not adopted); half-image models for the benchmark |
 | `results/final_summary_figure.png` | the figure above |
 | `docs/slides_outline.md`, `docs/literature_review.md` | presentation outline, related work |
 
@@ -281,7 +302,7 @@ If you are familiar with uv, a uv.lock file is also provided and can be used to 
 ## Reproduce
 
 ```bash
-pip install -e ".[test]"    # Python ≥3.11; CPU only. Add ",learned" for the CNN channel (torch)
+pip install -e ".[test,learned]"    # Python ≥3.11; CPU only. torch is for the learned check (optional)
 # 1. data: streams the Zenodo archives and stops early (needs ~5 GB, not the 40–117 GB archives)
 python scripts/fetch_zenodo.py --sets medium_isonet high_isonet --out data
 LOW=$(ls data/medium_isonet/*.mrc)
@@ -309,16 +330,16 @@ python scripts/analyse_benchmark.py --runs results/benchmark/run --out results/b
 The joint fit takes about 3–5 minutes per tomogram on a GitHub Actions CPU runner. The GitHub Actions workflows in
 `.github/workflows/` run the same steps: `joint-fit.yml`, `joint-fit-robust.yml` (raw/deconv), `joint-fit-mind.yml` (MIND ± NGF on all three
 reconstructions), `low-medium.yml`, `benchmark.yml` (benchmark, null test, low-frame export) and
-`joint-fit-v2.yml` (wedge / multistart comparison), `depth-scan.yml` and `joint-fit-v3.yml` (depth diagnosis and the outside penalty), `improvements.yml` (partial penalty, depth profile, affine polish, harder benchmark, learned channel v2), `learned-fusion.yml` (learned channel in the fused 2D score, low-frame chain) and `clean-copy.yml` (fresh install, tests, README joint fit vs committed results).
+`joint-fit-v2.yml` (wedge / multistart comparison), `depth-scan.yml` and `joint-fit-v3.yml` (depth diagnosis and the outside penalty), `improvements.yml` (partial penalty, depth profile, affine polish, harder benchmark, learned channel v2), `learned-fusion.yml` (learned channel in the fused 2D score, low-frame chain), `learned-check.yml` (learned reliability check) and `clean-copy.yml` (fresh install, tests, README joint fit vs committed results).
 
 Tests: `pytest tests/` (about 2 min; checked on a fresh clone with Python 3.13 by `.github/workflows/clean-copy.yml`: 15/15 pass, and the README joint fit on ts_003 and ts_012 matches the committed placements to within 0.01 nm with the same labels). They cover recovery of known transforms on synthetic data, the joint fit, the export
-line-up, the occupied-area exclusion, MIND, NGF, the wedge mask, the multistart, the outside-penalty and partial-penalty options (16 tests). The clean-copy check predates the partial penalty.
+line-up, the occupied-area exclusion, MIND, NGF, the wedge mask, the multistart, the outside-penalty and partial-penalty options and the learned check (18 tests). The clean-copy check predates the partial penalty.
 
 ## Code
 
 - `src/hackathon_alignment/align.py`: search, refinement (NCC + NGF objective), joint fit, stability.
 - `channels.py`: evidence maps (intensity, membrane, MIND) and fusion.
-- `learned.py`: Siamese CNN channel.
+- `learned.py`: Siamese CNN channel and the learned reliability check.
 - `export.py`: resampling and mosaic.
 - `scripts/make_benchmark.py`, `analyse_benchmark.py`: ground-truth benchmark and null test.
 - `scripts/chain_to_low.py`: export into the low-mag frame.
