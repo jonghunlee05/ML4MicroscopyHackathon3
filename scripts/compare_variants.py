@@ -29,15 +29,15 @@ VARIANTS = {  # name: (folder pattern with {set}, benchmark folder(s))
     "+ outside penalty": ("results/v3_outside_{set}", "results/v3_outside_bench/shard*"),
     "+ depth profile 0.5": ("results/improvements/profile_{set}", "results/improvements/profile_bench/shard*"),
     "+ partial outside 0.25": ("results/improvements/partial25_{set}", "results/improvements/partial25_bench/shard*"),
-    "final: + partial outside 0.5": ("results/joint_final_{set}", "results/improvements/partial50_bench/shard*"),
+    "+ partial outside 0.5 (final before patch NCC)": ("results/joint_prepatch_{set}", "results/improvements/partial50_bench/shard*"),
     "+ affine polish 2%": ("results/improvements/affine_{set}", "results/improvements/affine_bench/shard*"),
-    "final + learned channel": ("results/learned_fusion_{set}", "results/learned_fusion_bench/shard*"),
+    "+ learned channel (on outside 0.5)": ("results/learned_fusion_{set}", "results/learned_fusion_bench/shard*"),
     # depth-bottleneck variants, each on top of the final pipeline (workflow depth-ideas.yml)
     "+ multi-slab 2.5D": ("results/depth_ideas/slab_{set}", "results/depth_ideas/slab_bench/shard*"),
     "+ physics transfer": ("results/depth_ideas/physics_{set}", "results/depth_ideas/physics_bench/shard*"),
     "+ 3D MIND": ("results/depth_ideas/mind3d_{set}", "results/depth_ideas/mind3d_bench/shard*"),
     "+ specimen mask": ("results/depth_ideas/specimen_{set}", "results/depth_ideas/specimen_bench/shard*"),
-    "+ patch-robust NCC": ("results/depth_ideas/patch_{set}", "results/depth_ideas/patch_bench/shard*"),
+    "final: + patch-robust NCC": ("results/joint_final_{set}", "results/depth_ideas/patch_bench/shard*"),
 }
 
 

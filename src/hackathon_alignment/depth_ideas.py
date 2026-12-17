@@ -1,4 +1,5 @@
-"""Building blocks for the depth-bottleneck variants (all optional; the final pipeline uses none).
+"""Building blocks for the depth-bottleneck variants (run 50077335503). The final pipeline uses the
+patch-robust NCC (adopted: it passed the rule); the others were tested and dropped.
 
 * physics forward model (``fit_transfer`` / ``apply_transfer``): fit how the medium-mag
   tomogram's transfer differs from the downsampled high-mag one (Gaussian blur in-plane and

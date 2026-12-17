@@ -5,7 +5,8 @@ scale relative to the lower-mag tomogram should be (nearly) the same. This scrip
 1. estimates those shared parameters from the confident free fits (run_alignment.py),
    leaving each tomogram out of its own estimate (leave-one-out, so no self-confirmation);
 2. re-aligns each tomogram with rotation/scale held near the shared values, which turns
-   the problem into a position search over several candidate positions;
+   the problem into a position search over several candidate positions (3D score: patch-robust
+   NCC + NGF, both z-scored; patches with more structure count more);
 3. reports reliability per tomogram: final NCC, margin over the runner-up position,
    restart stability, and the distance between the free and the joint solution;
 4. learned check (needs torch; skipped with a warning without it): the learned model scores
@@ -105,13 +106,14 @@ def main() -> None:
                    help="learned model for the reliability check: a reliable fit becomes uncertain if the model's "
                         "own best 2D peak is more than 4 medium voxels from it (needs torch)")
     p.add_argument("--no-learned-check", action="store_true", help="label with the three tests only")
-    v = p.add_argument_group("depth-bottleneck variants (off in the final pipeline)")
+    p.add_argument("--patch-ncc", action=argparse.BooleanOptionalAction, default=True,
+                   help="patch-robust NCC in the 3D objective (default on; --no-patch-ncc for plain NCC as before)")
+    v = p.add_argument_group("depth-bottleneck variants (tested and dropped; off in the final pipeline)")
     v.add_argument("--spectral-match", action="store_true",
                    help="physics forward model: filter the template with the fitted medium transfer (blur, missing wedge)")
     v.add_argument("--mind3d-weight", type=float, default=0.0, help="add w z_MIND3D to the 3D objective")
     v.add_argument("--specimen", action="store_true",
                    help="template specimen voxels that land on medium non-specimen count as outside")
-    v.add_argument("--patch-ncc", action="store_true", help="patch-robust NCC in the 3D objective")
     v.add_argument("--joint-high-dirs", nargs="*", default=[],
                    help="folders with other reconstructions of the same tomograms (matched by ts_NNN); "
                         "they are scored at the same pose and averaged (joint registration)")

@@ -676,7 +676,7 @@ def align_volumes_constrained(
     spectral_match: bool = False,
     mind3d_weight: float = 0.0,
     specimen: bool = False,
-    patch: bool = False,
+    patch: bool = True,
     extra_highs: Sequence[NDArray] = (),
 ) -> AlignmentResult:
     """Register `high` into `low` with rotation and scale held near shared values.
@@ -721,11 +721,17 @@ def align_volumes_constrained(
     learned_model: a learned.PairModel; needed when channels include "learned" (the learned
     feature correlation map is then fused with the other channels' maps).
 
-    Depth-bottleneck variants (see depth_ideas; all off in the final pipeline):
+    patch (default True, part of the final pipeline): the NCC in the 3D objective is patch-robust -
+    a weighted mean of the NCC of 4 x 4 in-plane patches, weights from each template patch's
+    structure capped at 2x the median (depth_ideas.patch_ncc), so empty or badly reconstructed
+    patches count less and no patch dominates. Adopted after run 50077335503: worst reliable
+    cross-reconstruction 3.78 -> 1.77 nm, ts_010 45 -> 5.9 nm, benchmark unchanged.
+
+    Other depth-bottleneck variants (see depth_ideas; all off in the final pipeline):
     channels may include "slab" (multi-slab 2.5D evidence); spectral_match: filter the template
     with the fitted medium-mag transfer (blur, missing wedge) before the 3D fit; mind3d_weight:
     add w z_MIND3D to the 3D objective; specimen: template specimen voxels that land on medium
-    non-specimen count as outside; patch: patch-robust NCC in the objective; extra_highs: other
+    non-specimen count as outside; extra_highs: other
     reconstructions of the same tomogram (same shape), scored at the same pose and averaged
     (joint registration across reconstructions). The reported NCC/NGF stay plain.
     """
